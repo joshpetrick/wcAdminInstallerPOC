@@ -1,0 +1,61 @@
+{
+  "profileId": "windchill-12.1.2-foundation-sqlserver",
+  "displayName": "Windchill 12.1.2.0 Foundation POC - SQL Server 2019 Developer",
+  "windchillVersion": "12.1.2.0",
+  "compatibilityStatus": "POC_NOT_CERTIFIED",
+  "provider": "virtualbox",
+  "artifactVersion": "0.1.0",
+  "baseOperatingSystem": {
+    "distribution": "AlmaLinux",
+    "majorVersion": "8",
+    "minimumMinorVersion": 6,
+    "allowLaterMinorVersions": true,
+    "vagrantBox": "almalinux/8",
+    "vagrantBoxVersion": ""
+  },
+  "vm": {
+    "name": "wc1212-foundation-sqlserver-build",
+    "hostname": "wc1212-sql-foundation",
+    "cpus": 6,
+    "memoryMb": 12288,
+    "primaryDiskGb": 250,
+    "headless": true
+  },
+  "java": {
+    "vendor": "Amazon Corretto",
+    "majorVersion": 11,
+    "installationDirectory": "/opt/java",
+    "javaHomeSymlink": "/opt/java/current",
+    "downloadAutomatically": true
+  },
+  "database": {
+    "provider": "SQLSERVER",
+    "profileId": "sqlserver-2019-developer-linux",
+    "sqlServer": {
+      "majorVersion": "2019",
+      "edition": "Developer",
+      "installationSource": "MICROSOFT_PACKAGE_REPOSITORY",
+      "repositoryPlatform": "rhel",
+      "repositoryMajorVersion": 8,
+      "packageVersionPolicy": "LATEST_AVAILABLE",
+      "pinnedPackageVersion": "",
+      "minimumProductVersion": "15.0.4003.23",
+      "port": 1433,
+      "enableAgent": true,
+      "enableContainedDatabaseAuthentication": true,
+      "createWindchillDatabase": false,
+      "maxMemoryMb": 4096,
+      "dataDirectory": "/var/opt/mssql/data",
+      "logDirectory": "/var/opt/mssql/log",
+      "backupDirectory": "/var/opt/mssql/backup"
+    }
+  },
+  "paths": {
+    "defaultHostRoot": "C:\\WindchillFoundationPOC",
+    "mediaDirectory": "C:\\WindchillFoundationPOC\\Media",
+    "cacheDirectory": "C:\\WindchillFoundationPOC\\Cache",
+    "buildDirectory": "C:\\WindchillFoundationPOC\\Builds",
+    "outputDirectory": "C:\\WindchillFoundationPOC\\Output",
+    "mockRepositoryDirectory": "C:\\WindchillFoundationPOC\\MockYDrive"
+  }
+}
