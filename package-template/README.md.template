@@ -1,6 +1,6 @@
 # Generated Windchill Foundation Admin Build Package
 
-This generated package targets the `SQLSERVER` database provider: AlmaLinux 9, Amazon Corretto Java from the selected profile, and Microsoft SQL Server 2022 Developer Edition installed from Microsoft's Linux package repositories.
+This generated package targets the `SQLSERVER` database provider. The exact AlmaLinux major/minimum version, Amazon Corretto Java major version, and Microsoft SQL Server release are recorded in `config.json` and selected by the source profile. SQL Server is installed from the matching Microsoft Linux package repository.
 
 ## Start here
 

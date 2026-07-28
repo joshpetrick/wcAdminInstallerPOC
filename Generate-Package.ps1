@@ -23,11 +23,13 @@ function Assert-FoundationProfile($p) {
     if (-not $p.database.PSObject.Properties['sqlServer']) { throw 'database.sqlServer is required when database.provider is SQLSERVER.' }
     $s = $p.database.sqlServer
     foreach ($n in 'majorVersion','edition','installationSource','repositoryPlatform','repositoryMajorVersion','packageVersionPolicy','minimumProductVersion','port','enableAgent','enableContainedDatabaseAuthentication','createWindchillDatabase','maxMemoryMb','dataDirectory','logDirectory','backupDirectory') { if (-not $s.PSObject.Properties[$n]) { throw "database.sqlServer missing required field: $n" } }
-    if ($s.majorVersion -ne '2022') { throw 'The active SQLSERVER POC requires SQL Server 2022.' }
+    if ($s.majorVersion -notin @('2019','2022')) { throw 'SQLSERVER profiles support SQL Server 2019 or 2022.' }
     if ($s.edition -ne 'Developer') { throw 'The active SQLSERVER POC requires Developer edition unless a future profile extends validation.' }
+    if ([int]$s.repositoryMajorVersion -ne [int]$p.baseOperatingSystem.majorVersion) { throw 'SQL Server repositoryMajorVersion must match baseOperatingSystem.majorVersion.' }
     if ($s.packageVersionPolicy -notin @('LATEST_AVAILABLE','PINNED')) { throw 'Invalid SQL Server packageVersionPolicy.' }
     if ($s.packageVersionPolicy -eq 'PINNED' -and [string]::IsNullOrWhiteSpace($s.pinnedPackageVersion)) { throw 'Pinned SQL Server package version is required when packageVersionPolicy is PINNED.' }
-    if ([version]$s.minimumProductVersion -lt [version]'16.0.4100.1') { throw 'SQL Server 2022 on RHEL 9 requires CU10 or later: minimumProductVersion must be at least 16.0.4100.1.' }
+    $minimumByRelease = @{ '2019' = [version]'15.0.4003.23'; '2022' = [version]'16.0.4100.1' }
+    if ([version]$s.minimumProductVersion -lt $minimumByRelease[$s.majorVersion]) { throw "SQL Server $($s.majorVersion) minimumProductVersion must be at least $($minimumByRelease[$s.majorVersion])." }
   }
   if ($p.database.provider -eq 'ORACLE') { throw 'ORACLE provider is recognized but DISABLED_FOR_CURRENT_POC. Use SQLSERVER for the active POC.' }
 }

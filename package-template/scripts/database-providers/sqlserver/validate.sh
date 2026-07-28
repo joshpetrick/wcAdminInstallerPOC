@@ -41,7 +41,7 @@ is_true_value(){
   [[ "$1" == "true" || "$1" == "1" || "$1" == "yes" || "$1" == "on" ]]
 }
 main(){
-  local sqlcmd port pass metadata version level edition engine package status=PASS contained max_memory agent_enabled agent_xps os_pretty os_version
+  local sqlcmd port pass metadata version level edition engine package status=PASS contained max_memory agent_enabled agent_xps os_pretty os_version expected_product_major
   sqlcmd="$(sqlcmd_path)"; port="$(json "$cfg.port")"; pass="$(secret_json '.database.sqlServer.saPassword')"
   echo "Validating SQL Server package and executable presence."
   rpm -q mssql-server >/dev/null || fail_diag 'mssql-server package check'
@@ -54,7 +54,12 @@ main(){
   echo "Querying SQL Server product metadata."
   metadata="$(SQLCMDPASSWORD="$pass" "$sqlcmd" -S "localhost,$port" -U sa -C -l 30 -h -1 -W -s '|' -Q "SET NOCOUNT ON; SELECT CAST(SERVERPROPERTY('ProductVersion') AS nvarchar(128)), CAST(SERVERPROPERTY('ProductLevel') AS nvarchar(128)), CAST(SERVERPROPERTY('Edition') AS nvarchar(128)), CAST(SERVERPROPERTY('EngineEdition') AS nvarchar(128));")" || fail_diag 'SERVERPROPERTY metadata query'
   version="$(cut -d'|' -f1 <<<"$metadata")"; level="$(cut -d'|' -f2 <<<"$metadata")"; edition="$(cut -d'|' -f3 <<<"$metadata")"; engine="$(cut -d'|' -f4 <<<"$metadata")"
-  [[ "$version" == 16.* ]] || fail_diag "SQL Server major version check: $version"
+  case "$(json "$cfg.majorVersion")" in
+    2019) expected_product_major=15 ;;
+    2022) expected_product_major=16 ;;
+    *) fail_diag "unsupported configured SQL Server release: $(json "$cfg.majorVersion")" ;;
+  esac
+  [[ "$version" == "$expected_product_major".* ]] || fail_diag "SQL Server major version check: expected $expected_product_major.x for SQL Server $(json "$cfg.majorVersion"), found $version"
   version_ge "$version" "$(json "$cfg.minimumProductVersion")" || fail_diag "SQL Server minimum version check: $version"
   [[ "$edition" == *"$(json "$cfg.edition")"* ]] || fail_diag "SQL Server edition check: $edition"
   echo "Validating SQL Server configuration values."

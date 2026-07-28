@@ -24,7 +24,7 @@ Describe 'SQL Server provider package generation' {
     $validate = Get-Content -Raw -LiteralPath (Join-Path $script:repoRoot 'package-template/scripts/database-providers/sqlserver/validate.sh')
     $start = Get-Content -Raw -LiteralPath (Join-Path $script:repoRoot 'package-template/Start-Foundation-Build.ps1')
     $common | Should -Match 'dispatch_provider'
-    $install | Should -Match 'mssql-server-2022.repo'
+    $install | Should -Match 'mssql-server-\$sql_version\.repo'
     $install | Should -Match 'mssql-tools18'
     $install | Should -Match '--allowerasing'
     $install | Should -Match 'ACCEPT_EULA=Y'
@@ -47,6 +47,19 @@ Describe 'SQL Server provider package generation' {
     $start | Should -Match 'sudo nohup /usr/sbin/shutdown -r now'
     $start | Should -Match 'SQLCMDPASSWORD'
     $start | Should -Not -Match 'vagrant reload --force'
+  }
+
+  It 'renders the Windchill 12.1.2 profile with version-aware provider settings' {
+    $out = Join-Path ([System.IO.Path]::GetTempPath()) ("wc-package-test-" + [guid]::NewGuid())
+    try {
+      & $script:generator -ProfilePath (Join-Path $script:repoRoot 'profiles/windchill-12.1.2-sqlserver.json') -OutputDirectory $out -Force
+      $pkg = Get-ChildItem -LiteralPath $out -Directory | Select-Object -First 1
+      $config = Get-Content -Raw (Join-Path $pkg.FullName 'config.json') | ConvertFrom-Json -Depth 100
+      $config.profile.java.majorVersion | Should -Be 11
+      $config.profile.baseOperatingSystem.majorVersion | Should -Be '8'
+      $config.profile.database.sqlServer.majorVersion | Should -Be '2019'
+      (Get-Content -Raw (Join-Path $pkg.FullName 'scripts/database-providers/sqlserver/install.sh')) | Should -Match 'repository_major'
+    } finally { Remove-Item -Recurse -Force -LiteralPath $out -ErrorAction SilentlyContinue }
   }
 
   It 'active SQL Server scripts contain no Oracle installer commands' {

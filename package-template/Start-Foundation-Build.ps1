@@ -52,7 +52,7 @@ try {
   Invoke-RebootValidation -LogPath $log -SaPassword ([string](Read-Json $secretsPath).database.sqlServer.saPassword) -Port ([int]$p.database.sqlServer.port)
   & vagrant halt
   $versionLabel = $p.windchillVersion.Substring(0,6)
-  $boxName = "wc-$versionLabel-foundation-alma9-sqlserver2022-virtualbox-$($p.artifactVersion).box"
+  $boxName = "wc-$versionLabel-foundation-alma$($p.baseOperatingSystem.majorVersion)-sqlserver$($p.database.sqlServer.majorVersion)-virtualbox-$($p.artifactVersion).box"
   & vagrant package --output $boxName
   $publishRoot = Join-Path $p.paths.mockRepositoryDirectory "Foundations\wc-$versionLabel\$($p.artifactVersion)\virtualbox\sqlserver"
   New-Item -ItemType Directory -Force -Path $publishRoot | Out-Null

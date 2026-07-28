@@ -11,7 +11,7 @@ Use this README as the starting point for the POC. The sections below summarize 
 | [Concepts and architecture](docs/01-concepts-and-architecture.md) | Explains the provider boundary, the active SQL Server provider, and the disabled Oracle provider. |
 | [Admin build procedure](docs/02-admin-build-procedure.md) | Shows how to generate the Admin package, create `secrets.json`, start the build, resume after failures, and clean failed builds. |
 | [Box usage and SSH](docs/03-box-usage-and-ssh.md) | Shows how to add/use the generated `.box`, connect with `vagrant ssh`, and connect with PuTTY. |
-| [Profiles and new Windchill versions](docs/04-profiles-and-new-windchill-versions.md) | Explains the active 13.1.2 SQL Server profile and how future profiles should model provider settings. |
+| [Profiles and new Windchill versions](docs/04-profiles-and-new-windchill-versions.md) | Explains the active 13.1.2 profile, the 12.1.2 SQL Server example, and how future profiles should model provider settings. |
 | [Troubleshooting](docs/05-troubleshooting.md) | Lists common build failures and the exact resume/cleanup commands to use after corrective action. |
 | [Security and credentials](docs/06-security-and-credentials.md) | Documents `secrets.json`, SQL Server SA password handling, sanitization, and future credential-rotation expectations. |
 
@@ -26,6 +26,8 @@ Use this README as the starting point for the POC. The sections below summarize 
 | Run static/Pester checks | `pwsh .\Invoke-Tests.ps1` |
 
 `Clean-Foundation-Build.ps1` is the supported cleanup entry point for failed or unwanted build VMs. Prefer it over manually deleting build folders because it runs `vagrant destroy -f` before removing files.
+
+For a Windchill 12.1.2 technical POC, use the included Java 11, SQL Server 2019, and AlmaLinux 8.6+ example profile. The [profiles chapter](docs/04-profiles-and-new-windchill-versions.md) gives its compatibility caveat and exact generation command.
 
 
 ## Prerequisites summary
