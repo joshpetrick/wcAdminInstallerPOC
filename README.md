@@ -1,136 +1,117 @@
 # Windchill Admin Foundation Image Builder POC
 
-This repository contains a proof-of-concept Admin package generator for building reusable VirtualBox/Vagrant foundation images. The generated package is self-contained and can run without Git. The project now uses a **database-provider architecture** so the Admin profile selects a provider and the generated package includes only the provider implementation needed for that build.
+This repository is a proof-of-concept (POC) Admin package generator for creating reusable VirtualBox/Vagrant foundation images. A source **profile** selects the guest operating system, Java release, VM resources, and database provider. `Generate-Package.ps1` turns that profile and the runtime templates into a self-contained **generated package** that an infrastructure or Windchill administrator can run on a Windows host without Git.
+
+The primary POC path builds AlmaLinux 9.6 or later, Amazon Corretto 21, and Microsoft SQL Server 2022 Developer Edition for a future Windchill 13.1.2.0 development environment. A second example profile models Windchill 12.1.2.0 with AlmaLinux 8.6 or later, Corretto 11, and SQL Server 2019 Developer Edition.
+
+> **POC and certification warning:** AlmaLinux is used as a RHEL-compatible technical test guest. This repository does not establish PTC certification, Microsoft certification, production support, security approval, or organizational approval for either profile. Validate every combination against current vendor matrices and local policy.
+
+## What this project does—and does not do
+
+It does:
+
+- generate a provider-specific Admin build package and ZIP;
+- create and provision a VirtualBox VM through Vagrant;
+- install profile-selected Java and Microsoft SQL Server from Linux repositories;
+- validate SQL Server configuration and a temporary database operation;
+- sanitize selected transient guest state, reboot-check SQL Server, package a `.box`, and publish artifacts to a mock shared repository.
+
+It does **not** install Windchill, run PSI, create a Windchill database or users, certify the platform, expose SQL Server publicly, or implement a production credential lifecycle. The later Developer workflow is expected to create Windchill-specific database objects and rotate or replace the POC database credential.
 
 ## Documentation entry point
 
-Use this README as the starting point for the POC. The sections below summarize the workflow, and the linked chapters provide the detailed, step-by-step procedures. If you are new to Vagrant or this project, read the chapters in order.
+Use this README to choose the right chapter; keep it open as the documentation index.
 
-| Chapter | Purpose |
+| Chapter | Use it for |
 | --- | --- |
-| [Concepts and architecture](docs/01-concepts-and-architecture.md) | Explains the provider boundary, the active SQL Server provider, and the disabled Oracle provider. |
-| [Admin build procedure](docs/02-admin-build-procedure.md) | Shows how to generate the Admin package, create `secrets.json`, start the build, resume after failures, and clean failed builds. |
-| [Box usage and SSH](docs/03-box-usage-and-ssh.md) | Shows how to add/use the generated `.box`, connect with `vagrant ssh`, and connect with PuTTY. |
-| [Profiles and new Windchill versions](docs/04-profiles-and-new-windchill-versions.md) | Explains the active 13.1.2 profile, the 12.1.2 SQL Server example, and how future profiles should model provider settings. |
-| [Troubleshooting](docs/05-troubleshooting.md) | Lists common build failures and the exact resume/cleanup commands to use after corrective action. |
-| [Security and credentials](docs/06-security-and-credentials.md) | Documents `secrets.json`, SQL Server SA password handling, sanitization, and future credential-rotation expectations. |
+| [01 — Concepts and architecture](docs/01-concepts-and-architecture.md) | Host/guest boundaries, generator versus generated package, provider dispatch, stages, data flow, sanitization, and POC limits. |
+| [02 — Admin build procedure](docs/02-admin-build-procedure.md) | End-to-end operator runbook: prerequisites, tests, generation, secrets, build, monitoring, resume, success, and cleanup. |
+| [03 — Vagrant, box, and VirtualBox operations](docs/03-box-usage-and-ssh.md) | Beginner mental model, environment lifecycle commands, SSH, box catalog management, and safe VirtualBox diagnostics. |
+| [04 — Profiles and new Windchill versions](docs/04-profiles-and-new-windchill-versions.md) | Profile selection, every field, validation rules, version policy, and creating or maintaining profiles/providers. |
+| [05 — Monitoring and troubleshooting](docs/05-troubleshooting.md) | Live monitoring, host/guest logs, decision tree, common errors, and resume-versus-rebuild guidance. |
+| [06 — Security and credentials](docs/06-security-and-credentials.md) | `secrets.json`, password rules, transfer/setup behavior, sanitization limits, leak response, and credential rotation. |
+| [07 — Artifacts and success validation](docs/07-artifacts-and-success-validation.md) | Definitive success criteria, output locations, checksums, manifests, and manual second-VM validation. |
+| [08 — Command reference](docs/08-command-reference.md) | Concise, task-oriented commands with required working directories and cautions. |
+| [09 — Glossary](docs/09-glossary.md) | Definitions for Vagrant, project, profile, image, and certification terms. |
 
-### Command map
+### Recommended reading order
 
-| Task | Command |
-| --- | --- |
-| Generate package | `pwsh .\Generate-Package.ps1 -ProfilePath .\profiles\windchill-13.1.2-sqlserver.json -OutputDirectory .\output -Force` |
-| Start build from extracted package | `pwsh .\Start-Foundation-Build.ps1` |
-| Resume a failed build | `pwsh .\Resume-Foundation-Build.ps1 -BuildDirectory '<build-dir>'` |
-| Clean/destroy a failed build VM | `pwsh .\Clean-Foundation-Build.ps1 -BuildDirectory '<build-dir>'` |
-| Run static/Pester checks | `pwsh .\Invoke-Tests.ps1` |
-
-`Clean-Foundation-Build.ps1` is the supported cleanup entry point for failed or unwanted build VMs. Prefer it over manually deleting build folders because it runs `vagrant destroy -f` before removing files.
-
-For a Windchill 12.1.2 technical POC, use the included Java 11, SQL Server 2019, and AlmaLinux 8.6+ example profile. The [profiles chapter](docs/04-profiles-and-new-windchill-versions.md) gives its compatibility caveat and exact generation command.
-
+- **First-time administrator:** 01 → 02 → 03 → 06 → 07. Use 05 if a step fails.
+- **Experienced operator:** 02, then 07; keep 05 and 08 nearby.
+- **Profile maintainer:** 01 → 04 → 06 → 07, then run the repository tests.
+- **Troubleshooting-only user:** start with 05, use 08 for commands, and consult 03 for Vagrant state.
 
 ## Prerequisites summary
 
-Before running a generated SQL Server foundation package on Windows, install:
+The Windows build host needs PowerShell 7+, Vagrant, a Vagrant-compatible Oracle VirtualBox installation (including `VBoxManage`), enabled hardware virtualization, enough RAM/disk for the selected profile, and guest-accessible package repositories. Vagrant and VirtualBox are separate installations. The generated SQL Server package downloads database software inside the guest; no Oracle or SQL Server installer media is needed on the host. Verify the complete checklist in [02 — Admin build procedure](docs/02-admin-build-procedure.md) before starting.
 
-| Software/configuration | Why it is needed | Verify with |
-| --- | --- | --- |
-| PowerShell 7.x | Runs generator and package launchers | `pwsh --version` |
-| Vagrant CLI | Creates, provisions, and packages the VM | `vagrant --version` |
-| Oracle VirtualBox 7.x | Provides the VirtualBox VM provider and `VBoxManage` | `VBoxManage --version` or `& 'C:\Program Files\Oracle\VirtualBox\VBoxManage.exe' --version` |
-| Hardware virtualization | Required for the VM to boot reliably | BIOS/UEFI VT-x or AMD-V enabled |
-| Internet/repository access | Guest downloads AlmaLinux updates, Corretto, and SQL Server from package repositories | Confirm HTTPS/proxy access to required repositories |
+## End-to-end workflow
 
-Vagrant does not include VirtualBox. If the prerequisite check says `VBoxManage` was not found, install VirtualBox or add the VirtualBox install directory to `PATH`.
+```text
+Install and verify prerequisites
+    ↓
+Select or create a profile
+    ↓
+Generate package and verify ZIP checksum
+    ↓
+Extract package
+    ↓
+Create and protect secrets.json
+    ↓
+Start build from the extracted package
+    ↓
+Monitor the copied build directory and guest stages
+    ↓
+Validate, sanitize, and reboot-check the VM
+    ↓
+Package and publish the generated foundation box
+    ↓
+Add the box and validate a separate Vagrant environment
+    ↓
+Destroy test/build VMs and remove retained secrets when no longer needed
+```
 
-The only file the operator must configure in the generated package is `secrets.json`, created from `secrets.example.json`. For SQL Server, set `database.sqlServer.saPassword` to a strong password with at least 12 characters containing uppercase, lowercase, number, and symbol characters.
+## Active POC path
 
-## Active POC target
-
-| Area | Value |
+| Area | Active value |
 | --- | --- |
-| Windchill target | 13.1.2.0 |
-| OS | AlmaLinux 9, minimum 9.6, later 9.x allowed |
-| Database provider | `SQLSERVER` |
-| Database | Microsoft SQL Server 2022 Developer Edition on Linux |
-| Java | Profile-selected Amazon Corretto, currently 21 |
-| Hypervisor | VirtualBox |
-| Orchestration | Vagrant |
+| Windchill target metadata | `13.1.2.0` |
+| Guest | AlmaLinux 9, minimum 9.6; later 9.x accepted |
+| Java | Amazon Corretto 21 |
+| Database | SQL Server 2022 Developer on Linux, port 1433 |
+| SQL Server minimum | `16.0.4100.1` (CU10 baseline for RHEL 9) |
+| VM | VirtualBox, managed by Vagrant; 6 CPUs, 12,288 MB RAM, 250 GB virtual disk |
 | Compatibility status | `POC_NOT_CERTIFIED` |
 
-AlmaLinux is used as a RHEL-compatible technical POC operating system. This repository does **not** represent AlmaLinux as Microsoft-certified or PTC-certified for this exact Windchill, SQL Server, and virtualization stack. Microsoft SQL Server release history documents that SQL Server 2022 support on RHEL 9 begins with CU10, so the active SQL Server profile requires product version `16.0.4100.1` or later. This POC is technical validation, not production certification.
+`SQLSERVER` is the only complete provider. `ORACLE` is recognized but rejected as `DISABLED_FOR_CURRENT_POC`; it requires approved Oracle base media, OPatch, and an approved 19c RU before future enablement.
 
-## Architecture
+## Quick command map
 
-```text
-Admin foundation profile
-        ↓
-Database provider selection
-        ↓
-SQLSERVER provider
-        ↓
-Generated Admin build package
-        ↓
-Vagrant + VirtualBox
-        ↓
-AlmaLinux 9 + Java + SQL Server 2022 Developer
-        ↓
-Validation and sanitization
-        ↓
-Reusable VirtualBox .box
-        ↓
-Mock shared repository
-```
-
-Future provider flow:
-
-```text
-ORACLE provider
-    → requires Oracle base media, OPatch and approved RU
-
-SQLSERVER provider
-    → downloads packages from Microsoft repository
-```
-
-## Generate the Admin package
+Run repository commands from the **source repository root**:
 
 ```powershell
+pwsh .\Invoke-Tests.ps1
 pwsh .\Generate-Package.ps1 -ProfilePath .\profiles\windchill-13.1.2-sqlserver.json -OutputDirectory .\output -Force
 ```
 
-The generated ZIP is named like:
-
-```text
-wc-13.1.2-foundation-build-sqlserver-0.1.0.zip
-```
-
-## Run the SQL Server foundation build
-
-Extract the ZIP on the Windows build host, then run:
+After extracting the generated ZIP, run package commands from the **extracted package directory**:
 
 ```powershell
+Copy-Item .\secrets.example.json .\secrets.json
+# Edit secrets.json without printing its value.
 pwsh .\Start-Foundation-Build.ps1
 ```
 
-The first run creates `secrets.json`. Populate `database.sqlServer.saPassword` and rerun the command. SQL Server installation media does not need to be downloaded manually; SQL Server is installed from Microsoft's Linux repository inside the VM.
+A failed start prints exact log, resume, and cleanup commands. For a known recoverable failure, run the resume command from the extracted package directory:
 
-## What the foundation contains
-
-The Admin foundation installs OS prerequisites, Java, SQL Server 2022 Developer Edition, SQL Server command-line tools, contained database authentication, SQL Server Agent where supported, port `1433`, and maximum SQL memory from the profile. Windchill is not installed and no Windchill database/users/schema are created. A later Developer workflow will create the Windchill database through PSI or provider-specific Developer automation.
-
-## Provider behavior
-
-Provider selection is data-driven by `profile.database.provider`. The future Admin application may expose choices such as Oracle and SQL Server; changing the selected profile changes generated output without requiring an application restart. For the active SQL Server package, Oracle response files, Oracle media checks, OPatch, DBCA, NetCA, listener setup, and Oracle credentials are omitted.
-
-## Publication
-
-Successful builds publish to the mock provider-aware repository path:
-
-```text
-C:\WindchillFoundationPOC\MockYDrive\Foundations\wc-13.1.2\0.1.0\virtualbox\sqlserver
+```powershell
+pwsh .\Resume-Foundation-Build.ps1 -BuildDirectory 'C:\WindchillFoundationPOC\Builds\<build-name>'
 ```
 
-Published files include the `.box`, SHA-256, `foundation-manifest.json`, `validation-report.json`, `validation-report.txt`, and `build.log`.
+To discard a project build VM safely, prefer the cleanup launcher over deleting its directory:
 
-See `docs/` for detailed procedures, security notes, troubleshooting, profiles, SSH usage, and provider architecture.
+```powershell
+pwsh .\Clean-Foundation-Build.ps1 -BuildDirectory 'C:\WindchillFoundationPOC\Builds\<build-name>'
+```
+
+The complete procedure, expected filenames, and validation steps are in [02 — Admin build procedure](docs/02-admin-build-procedure.md) and [07 — Artifacts and success validation](docs/07-artifacts-and-success-validation.md).

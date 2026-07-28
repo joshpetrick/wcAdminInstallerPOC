@@ -23,6 +23,7 @@ Describe 'SQL Server provider package generation' {
     $configure = Get-Content -Raw -LiteralPath (Join-Path $script:repoRoot 'package-template/scripts/database-providers/sqlserver/configure.sh')
     $validate = Get-Content -Raw -LiteralPath (Join-Path $script:repoRoot 'package-template/scripts/database-providers/sqlserver/validate.sh')
     $start = Get-Content -Raw -LiteralPath (Join-Path $script:repoRoot 'package-template/Start-Foundation-Build.ps1')
+    $resume = Get-Content -Raw -LiteralPath (Join-Path $script:repoRoot 'package-template/Resume-Foundation-Build.ps1')
     $common | Should -Match 'dispatch_provider'
     $install | Should -Match 'mssql-server-\$sql_version\.repo'
     $install | Should -Match 'mssql-tools18'
@@ -47,6 +48,10 @@ Describe 'SQL Server provider package generation' {
     $start | Should -Match 'sudo nohup /usr/sbin/shutdown -r now'
     $start | Should -Match 'SQLCMDPASSWORD'
     $start | Should -Not -Match 'vagrant reload --force'
+    $resume | Should -Match 'vagrant provision'
+    $resume | Should -Match 'vagrant package --output'
+    $resume | Should -Match 'mockRepositoryDirectory'
+    $resume | Should -Match 'Resumed build completed and published'
   }
 
   It 'renders the Windchill 12.1.2 profile with version-aware provider settings' {
@@ -76,6 +81,9 @@ Describe 'Documentation entry points' {
     $readme | Should -Match 'docs/01-concepts-and-architecture.md'
     $readme | Should -Match 'docs/02-admin-build-procedure.md'
     $readme | Should -Match 'docs/03-box-usage-and-ssh.md'
+    $readme | Should -Match 'docs/07-artifacts-and-success-validation.md'
+    $readme | Should -Match 'docs/08-command-reference.md'
+    $readme | Should -Match 'docs/09-glossary.md'
     $readme | Should -Match 'Clean-Foundation-Build.ps1'
     $readme | Should -Match 'Prerequisites summary'
     $readme | Should -Match 'VBoxManage'

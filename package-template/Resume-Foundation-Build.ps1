@@ -24,13 +24,34 @@ function Invoke-RebootValidation([string]$SaPassword,[int]$Port) {
   if ($LASTEXITCODE) { throw 'post-reboot foundation validation failed' }
 }
 
-Push-Location $BuildDirectory
+$resolvedBuildDirectory = [System.IO.Path]::GetFullPath($BuildDirectory)
+$log = Join-Path $resolvedBuildDirectory 'build.log'
+Push-Location $resolvedBuildDirectory
 try {
-  vagrant provision
-  if ($LASTEXITCODE) { exit $LASTEXITCODE }
-  $config = Read-Json (Join-Path $BuildDirectory 'config.json')
-  $secrets = Read-Json (Join-Path $BuildDirectory 'secrets.json')
+  & vagrant provision *>&1 | Tee-Object -FilePath $log -Append
+  if ($LASTEXITCODE) { throw "vagrant provision failed with exit code $LASTEXITCODE" }
+  $config = Read-Json (Join-Path $resolvedBuildDirectory 'config.json')
+  $secrets = Read-Json (Join-Path $resolvedBuildDirectory 'secrets.json')
   Invoke-RebootValidation -SaPassword ([string]$secrets.database.sqlServer.saPassword) -Port ([int]$config.profile.database.sqlServer.port)
+  & vagrant halt *>&1 | Tee-Object -FilePath $log -Append
+  if ($LASTEXITCODE) { throw "vagrant halt failed with exit code $LASTEXITCODE" }
+  $p = $config.profile
+  $versionLabel = $p.windchillVersion.Substring(0,6)
+  $boxName = "wc-$versionLabel-foundation-alma$($p.baseOperatingSystem.majorVersion)-sqlserver$($p.database.sqlServer.majorVersion)-virtualbox-$($p.artifactVersion).box"
+  Remove-Item -Force -LiteralPath (Join-Path $resolvedBuildDirectory $boxName) -ErrorAction SilentlyContinue
+  & vagrant package --output $boxName *>&1 | Tee-Object -FilePath $log -Append
+  if ($LASTEXITCODE) { throw "vagrant package failed with exit code $LASTEXITCODE" }
+  $publishRoot = Join-Path $p.paths.mockRepositoryDirectory "Foundations\wc-$versionLabel\$($p.artifactVersion)\virtualbox\sqlserver"
+  New-Item -ItemType Directory -Force -Path $publishRoot | Out-Null
+  $required = @($boxName,'foundation-manifest.json','validation-report.json','validation-report.txt','build.log')
+  foreach ($file in $required) {
+    $source = Join-Path $resolvedBuildDirectory $file
+    if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "Required publication file was not found: $source" }
+    Copy-Item -Force -LiteralPath $source -Destination $publishRoot
+  }
+  $publishedBox = Join-Path $publishRoot $boxName
+  (Get-FileHash -Algorithm SHA256 -LiteralPath $publishedBox).Hash.ToLowerInvariant() | Set-Content -Encoding ascii -LiteralPath "$publishedBox.sha256"
+  Write-Host "Resumed build completed and published to $publishRoot"
 } finally {
   Pop-Location
 }

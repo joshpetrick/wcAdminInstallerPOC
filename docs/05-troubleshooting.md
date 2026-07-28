@@ -1,264 +1,516 @@
-# Troubleshooting
+# 05 — Monitoring and troubleshooting
 
-Use the log command printed by `Start-Foundation-Build.ps1` first:
+## Purpose
 
-```powershell
-Get-Content -Path '<build-dir>\build.log' -Tail 200
+Use this chapter while a build is running or after a command fails. Begin with the decision tree and preserve the build directory until you decide to resume or clean it.
+
+## Troubleshooting decision tree
+
+```text
+Did generated-package prerequisite validation fail?
+    → Fix the host prerequisite and rerun; no VM should need recovery.
+
+Did provisioning fail before SQL Server setup (stages 01–03)?
+    → Inspect logs, correct transient OS/network/repository issues, and normally resume.
+
+Did SQL Server setup partially complete with bad credentials/settings (stage 04)?
+    → Prefer cleanup and a clean rebuild unless state is fully understood.
+
+Did validation fail while SQL Server is healthy (stages 05/08)?
+    → Inspect the exact failed condition; resume after a safe correction or rebuild if configuration is untrusted.
+
+Did sanitization/reboot/packaging fail?
+    → Preserve artifacts, inspect VM/Vagrant state, and resume only if sanitization and credentials remain trustworthy.
+
+Is VM state unknown, aborted, corrupted, or detached from its build directory?
+    → Clean/destroy and rebuild.
 ```
 
-After applying a fix, use the printed resume command unless the fix requires a fresh VM. Use cleanup when the VM is in an unknown state.
+## Monitor a running build
+
+The original PowerShell window is attached to `Start-Foundation-Build.ps1`; leave it open. A second PowerShell window can safely run read-only commands.
+
+### Host log
+
+**Working directory:** any directory when using an absolute path.
 
 ```powershell
-pwsh .\Resume-Foundation-Build.ps1 -BuildDirectory '<build-dir>'
-pwsh .\Clean-Foundation-Build.ps1 -BuildDirectory '<build-dir>'
+Get-Content -Path '<build-dir>\build.log' -Tail 100 -Wait
 ```
 
+`Ctrl+C` stops only this tail command. The host log captures Vagrant output and prints guest stage summaries.
 
-## How to access detailed guest logs
+### Vagrant state and SSH
 
-The Windows `build.log` captures Vagrant output, but each Linux stage also writes a detailed guest log under `/var/lib/windchill-foundation/logs`. From the generated package or build directory, use:
+**Working directory:** exact timestamped build directory containing `Vagrantfile` and `.vagrant`.
 
 ```powershell
-Get-Content -Path '<build-dir>\build.log' -Tail 200
-cd '<build-dir>'
+vagrant status
 vagrant ssh
+```
+
+Exit SSH without stopping the VM:
+
+```bash
+exit
+```
+
+### Guest stage logs and read-only diagnostics
+
+```bash
 sudo ls -lh /var/lib/windchill-foundation/logs
+sudo tail -n 200 /var/lib/windchill-foundation/logs/01-prepare-linux.log
+sudo tail -n 200 /var/lib/windchill-foundation/logs/03-install-database.log
 sudo tail -n 200 /var/lib/windchill-foundation/logs/04-configure-database.log
 sudo tail -n 200 /var/lib/windchill-foundation/logs/05-validate-database.log
 sudo systemctl status mssql-server --no-pager
 sudo journalctl -u mssql-server -n 200 --no-pager
+sudo ss -ltnp
+free -h
+df -h
+ps -ef
+java -version
 ```
 
-If SSH cannot connect, the VM may still be booting or Vagrant may have stopped the run after a provisioning error. Re-run `vagrant ssh` from the build directory after the prompt returns.
+Stage 01 (`dnf update`), stage 02 (Java download), stage 03 (SQL Server package download), stage 04 (first SQL Server startup), and box packaging can legitimately take longer. A healthy long operation normally shows changing timestamps, active `dnf`/`rpm`/`sqlservr` processes, disk/network activity, or new journal/log lines. Suspect a hang when no relevant process/output/timestamp changes for an extended period and service/package-manager diagnostics show no progress. Avoid interrupting RPM/DNF transactions merely because console output pauses.
+
+## Standard failure commands
+
+A failed start prints commands with the actual build path:
+
+```powershell
+Get-Content -Path '<build-dir>\build.log' -Tail 200
+pwsh .\Resume-Foundation-Build.ps1 -BuildDirectory '<build-dir>'
+pwsh .\Clean-Foundation-Build.ps1 -BuildDirectory '<build-dir>'
+```
+
+Run resume/cleanup from the extracted package directory unless using an absolute launcher path. Never delete the build directory before destroying its Vagrant VM.
+
+---
+
+## `pwsh`, script, or command is not found
+
+### Meaning
+PowerShell 7 or a required executable/script is unavailable from the current session/path.
+
+### Likely causes
+PowerShell 7 is not installed; an old terminal has stale `PATH`; Windows PowerShell 5.1 is being used; or the current directory is not the source/extracted package.
+
+### Diagnostics
+```powershell
+$PSVersionTable.PSVersion
+Get-Command pwsh,vagrant,VBoxManage -ErrorAction SilentlyContinue
+Get-Location
+Get-ChildItem .\*.ps1
+```
+
+### Corrective action
+Install PowerShell 7, reopen the terminal, `cd` to the documented directory, and invoke local scripts with `.\`.
+
+### Resume or rebuild?
+Host-only failure: rerun the command. No rebuild unless a VM was already created separately.
+
+### Verification
+`pwsh --version` reports 7.x or later and `Test-Path` finds the intended script.
 
 ## `VBoxManage` was not found
 
-Meaning: Vagrant is installed, but the VirtualBox CLI is not installed or is not discoverable. Vagrant and VirtualBox are separate products.
+### Meaning
+Vagrant and VirtualBox are separate products; Vagrant exists but the VirtualBox CLI does not.
 
-What to do:
+### Likely causes
+VirtualBox is absent, installed in a nonstandard location, or not on `PATH`.
 
-1. Install Oracle VirtualBox 7.x.
-2. Close and reopen PowerShell.
-3. Verify one of these commands works:
-
+### Diagnostics
 ```powershell
 VBoxManage --version
 & 'C:\Program Files\Oracle\VirtualBox\VBoxManage.exe' --version
 ```
 
-If the second command works but the first does not, add the VirtualBox install directory to the Windows `PATH`, or rely on the updated prerequisite checker which looks in the default install location.
+### Corrective action
+Install a Vagrant-compatible VirtualBox version, reopen PowerShell, and add its installation directory to `PATH` if needed. The package checker also searches two common full paths.
 
-## SQL Server SA password is rejected
+### Resume or rebuild?
+Rerun prerequisites/start. If no VM was created, no cleanup is needed.
 
-Meaning: SQL Server rejected the configured `database.sqlServer.saPassword` during unattended setup, or the launcher rejected it before setup.
+### Verification
+`pwsh .\Test-Prerequisites.ps1 -ConfigPath .\config.json` passes from the extracted package.
 
-What to do:
+## Hardware virtualization, Hyper-V, or low-memory failure
 
-1. Open `secrets.json` in the extracted package directory.
-2. Set `database.sqlServer.saPassword` to a value with at least 12 characters.
-3. Include uppercase, lowercase, numeric, and symbol characters.
-4. Avoid dictionary words, `sa`, company names, and placeholders.
-5. Rerun the start or resume command.
+### Meaning
+VirtualBox cannot allocate/launch the configured guest reliably.
 
-Example shape, not a password recommendation:
+### Likely causes
+VT-x/AMD-V disabled, a conflicting hypervisor/security policy, or insufficient host RAM for the profile's 12,288 MB guest.
 
-```json
-{
-  "database": {
-    "provider": "SQLSERVER",
-    "sqlServer": {
-      "saPassword": "<12+ chars with upper/lower/number/symbol>"
-    }
-  }
-}
+### Diagnostics
+```powershell
+Get-CimInstance Win32_Processor | Select-Object VirtualizationFirmwareEnabled
+Get-CimInstance Win32_ComputerSystem | Select-Object TotalPhysicalMemory
+VBoxManage list runningvms
+```
+Review the VirtualBox VM `VBox.log` through VirtualBox Manager.
+
+### Corrective action
+Enable firmware virtualization, close memory-heavy workloads, or coordinate approved Windows hypervisor/security changes. Do not disable enterprise security features without authorization.
+
+### Resume or rebuild?
+If VM never booted, retry `vagrant up`; if state is `aborted` or unknown, clean and rebuild.
+
+### Verification
+`vagrant up --provider=virtualbox` reaches SSH from the build directory.
+
+## Low disk space or locked Windows files
+
+### Meaning
+VM disk growth, package creation, publication, or cleanup cannot write/delete files.
+
+### Likely causes
+Insufficient free space, antivirus/indexer locks, an open log/editor handle, or a still-running VM.
+
+### Diagnostics
+```powershell
+Get-PSDrive -PSProvider FileSystem
+vagrant status
+Get-Process VirtualBoxVM,VBoxHeadless -ErrorAction SilentlyContinue
 ```
 
-The password is passed to SQL Server setup through `MSSQL_SA_PASSWORD` in a protected temporary environment file and is removed after setup. Do not paste real passwords into support tickets or logs.
+### Corrective action
+Free space on build/mock-repository/VirtualBox-machine volumes; close programs holding files; halt/destroy through Vagrant before deletion.
 
-## SQL Server repository access fails
+### Resume or rebuild?
+Packaging may be retried after freeing space. Corrupt/partial virtual disks require clean rebuild.
 
-Meaning: the guest VM cannot reach Microsoft package endpoints before stage 03 installs SQL Server.
+### Verification
+The target volume has adequate free space and cleanup completes without locked-file errors.
 
-What to do:
+## Invalid JSON in a profile or secrets file
 
-1. Confirm the host network allows HTTPS access.
-2. If your organization requires a proxy, configure Vagrant/guest proxy handling before retrying.
-3. Check DNS and TLS inspection policies.
-4. Retry with:
+### Meaning
+PowerShell/JQ cannot parse the file, or required shape/value checks fail.
 
+### Likely causes
+Comments/trailing commas, bad backslash escaping, missing braces, wrong provider, empty/placeholder password, or unsupported profile value.
+
+### Diagnostics
 ```powershell
-pwsh .\Resume-Foundation-Build.ps1 -BuildDirectory '<build-dir>'
+Get-Content '<file.json>' -Raw | ConvertFrom-Json -Depth 100 | Out-Null
+```
+Do not print `secrets.json` into shared logs.
+
+### Corrective action
+Restore strict JSON from the nearest example. Profiles do not allow JSON comments; the annotated docs example is explicitly JSONC only.
+
+### Resume or rebuild?
+Before stage 04, correct and restart/resume as appropriate. If a bad password reached partial SQL setup, clean rebuild.
+
+### Verification
+Parsing succeeds and launcher validation proceeds without exposing the value.
+
+## Incorrect working directory or paths containing spaces
+
+### Meaning
+Vagrant cannot find the intended `Vagrantfile`, or a command resolves the wrong relative path.
+
+### Likely causes
+Running environment commands outside the build/test directory, or failing to quote a path.
+
+### Diagnostics
+```powershell
+Get-Location
+Test-Path .\Vagrantfile
+Resolve-Path '<path with spaces>'
 ```
 
-## SQL Server package is unavailable or `unixODBC` conflicts
+### Corrective action
+Use `Set-Location '<exact-path>'`, quote every path, and prefer `-LiteralPath` in PowerShell examples.
 
-Meaning: Microsoft repository metadata was reachable, but DNF could not find `mssql-server`/`mssql-tools18`, or package resolution found a conflict such as `unixODBC-devel` requiring Microsoft's `unixODBC = 2.3.11` while AlmaLinux AppStream already selected a newer `unixODBC`.
+### Resume or rebuild?
+Usually rerun from the correct directory; do not create a second accidental environment.
 
-What to do:
+### Verification
+`vagrant status` shows the expected VM name/state.
 
-1. Regenerate the package so stage 03 uses the updated SQL tools install command with `--allowerasing`.
-2. Resume the same build if stage 03 failed before SQL Server setup started:
+## DNS, proxy, HTTPS, TLS inspection, or repository failure
 
+### Meaning
+The guest cannot reach AlmaLinux, Corretto, or Microsoft package endpoints. Stage 03 explicitly reports Microsoft endpoint failures.
+
+### Likely causes
+DNS outage, blocked port 443, required proxy, untrusted TLS-inspection CA, repository outage, or package unavailable for the configured release.
+
+### Diagnostics
+Host:
 ```powershell
-pwsh .\Resume-Foundation-Build.ps1 -BuildDirectory '<build-dir>'
+Resolve-DnsName packages.microsoft.com
+Test-NetConnection packages.microsoft.com -Port 443
+```
+Guest (from build directory via `vagrant ssh`):
+```bash
+getent hosts packages.microsoft.com
+curl -Iv https://packages.microsoft.com/
+sudo dnf repolist
 ```
 
-3. Confirm the active profile uses `repositoryPlatform: rhel` and `repositoryMajorVersion: 9`.
-4. If using `packageVersionPolicy: PINNED`, verify `pinnedPackageVersion` exactly matches an available package version.
-5. If DNF still cannot resolve packages, clean the build and retry after repository availability is restored.
+### Corrective action
+Restore approved DNS/proxy/CA/repository access. Confirm profile `repositoryMajorVersion` matches guest major and SQL release. The repository has no proxy profile fields, so environment-specific proxy support must be arranged externally.
 
+### Resume or rebuild?
+Normally resume when failure occurred in stages 01–03 before partial database configuration.
 
-## `xargs: {}: No such file or directory` after SQL tools install
+### Verification
+Endpoint HEAD/download and `dnf repolist` succeed, then the failed stage completes.
 
-Meaning: SQL Server tools installed, but the old validation command attempted to launch `sqlcmd` through an unsafe `xargs` pattern.
+## SQL Server package unavailable or `unixODBC` conflict
 
-What to do:
+### Meaning
+DNF reached repositories but could not resolve SQL Server/tools dependencies.
 
-1. Regenerate the package so stage 03 resolves `sqlcmd` into a variable and executes that path directly.
-2. Resume the build because SQL Server setup has not started yet:
+### Likely causes
+Unavailable pin, wrong release/repository pair, metadata issue, or AlmaLinux/Microsoft `unixODBC` version conflict.
 
-```powershell
-pwsh .\Resume-Foundation-Build.ps1 -BuildDirectory '<build-dir>'
+### Diagnostics
+```bash
+sudo dnf list --showduplicates mssql-server
+sudo dnf list --showduplicates mssql-tools18 unixODBC unixODBC-devel
 ```
 
-## SQL Server version is below CU10
+### Corrective action
+Use a supported profile pair (2019/RHEL 8 or 2022/RHEL 9), correct an unavailable pin, refresh metadata, and regenerate if the package lacks the provider's `--allowerasing` tools install.
 
-Meaning: SQL Server installed, but `SERVERPROPERTY('ProductVersion')` is lower than the profile minimum `16.0.4100.1`.
+### Resume or rebuild?
+Resume when stage 03 failed before setup. Rebuild if package state is inconsistent.
 
-What to do:
+### Verification
+`rpm -q mssql-server mssql-tools18 unixODBC unixODBC-devel` succeeds.
 
-1. Keep `packageVersionPolicy: LATEST_AVAILABLE` for the POC unless a pinned version has been approved.
-2. If pinned, update the pinned SQL Server package to CU10 or later.
-3. Clean and rebuild so the VM installs the corrected package.
+## `xargs: {}: No such file or directory` or `sqlcmd` not found
 
+### Meaning
+An older package used unsafe tools-path resolution, or tools installation is incomplete.
 
-## Stage 04 reports `Port '1433' is already in use` or appears to stop after restart messages
+### Likely causes
+Stale generated package or missing `/opt/mssql-tools18/bin/sqlcmd`.
 
-Meaning: SQL Server setup already started on the default port, so setting `network.tcpport` to `1433` can report that the port is in use. The updated configuration script treats an already-listening default 1433 as acceptable and skips the redundant port set. If the build appears stopped after restart messages, it is waiting during service restart or the first local `sqlcmd` connection.
-
-What to do:
-
-1. Regenerate the package so stage 04 skips redundant port setting, uses explicit setup/restart timeouts, and prints service diagnostics if SQL Server does not accept local connections.
-2. Resume the build if SQL Server setup was still healthy:
-
-```powershell
-pwsh .\Resume-Foundation-Build.ps1 -BuildDirectory '<build-dir>'
+### Diagnostics
+```bash
+ls -l /opt/mssql-tools18/bin/sqlcmd
+/opt/mssql-tools18/bin/sqlcmd -?
+rpm -q mssql-tools18
 ```
 
-3. If the stage fails again, inspect the service from the build directory:
+### Corrective action
+Regenerate from current source; it resolves and executes the tool path directly. Reinstall tools only after diagnosing DNF state.
 
-```powershell
-vagrant ssh
-sudo systemctl status mssql-server --no-pager
-sudo journalctl -u mssql-server -n 200 --no-pager
-```
+### Resume or rebuild?
+Resume if SQL setup has not begun; otherwise assess stage 04 state.
 
-## SQL Server service does not start or port 1433 is not listening
+### Verification
+`sqlcmd -?` via its absolute path returns help.
 
-Meaning: `mssql-server` did not become healthy after setup/configuration.
+## SQL Server password rejected
 
-What to do from the build directory:
+### Meaning
+Launcher complexity validation or unattended SQL setup rejected `saPassword`.
 
-```powershell
-vagrant ssh
+### Likely causes
+Empty/placeholder value, fewer than 12 characters, missing character class, prohibited/weak content, malformed JSON, or a different credential already initialized partial setup.
+
+### Diagnostics
+Review structure locally without copying the real value. Launcher requires uppercase, lowercase, number, and symbol. Guest setup logs may explain rejection but must not be copied with credentials.
+
+### Corrective action
+Replace with a new unique POC credential meeting rules. Never paste it in a shell command, ticket, screenshot, or log.
+
+### Resume or rebuild?
+If stage 04 attempted setup, prefer clean rebuild; changing the file does not reliably reset an initialized instance.
+
+### Verification
+A clean stage 04 reaches `Waiting for SQL Server...` and local authentication succeeds.
+
+## Stage 04: port 1433, startup, or apparent pause
+
+### Meaning
+SQL setup/configuration is starting/restarting and waiting up to configured timeouts; a stale package may redundantly set an already-used port.
+
+### Likely causes
+SQL already listens on 1433, service startup is slow/failing, low memory, bad credential, or another guest process owns the port.
+
+### Diagnostics
+```bash
 sudo systemctl status mssql-server --no-pager
 sudo journalctl -u mssql-server -n 200 --no-pager
 sudo ss -ltnp | grep 1433
 ```
 
-Correct the root cause, then resume if the VM is still healthy. If SQL Server setup partially completed with bad configuration or credentials, clean and rebuild.
+### Corrective action
+Current script skips redundant port assignment when SQL already owns default 1433. Diagnose service/journal/memory before changing ports; profile/schema require 1433.
 
-## Oracle media errors
+### Resume or rebuild?
+Resume only if setup completed cleanly and service state is understood. Partial/bad setup: rebuild.
 
-The active SQL Server package should not check for Oracle media. If a generated SQL Server package asks for `LINUX.X64_193000_db_home.zip`, regenerate from `profiles/windchill-13.1.2-sqlserver.json` and confirm the generated package name contains `sqlserver`.
+### Verification
+Service is enabled/active and a local 1433 listener appears.
 
-## Stage 05 fails with `SQL Server Agent expected true found <empty>`
+## SQL Server version is below profile minimum
 
-Meaning: SQL Server is running, but validation could not read the Linux SQL Server Agent setting from `mssql-conf`. Some package versions print `mssql-conf get sqlagent.enabled` differently than expected, while the effective setting is stored under `[sqlagent]` in `/var/opt/mssql/mssql.conf`.
+### Meaning
+Effective `SERVERPROPERTY('ProductVersion')` is below `minimumProductVersion`, or product major does not match configured SQL release.
 
-What to do from the build directory:
+### Likely causes
+Obsolete pinned RPM, repository snapshot, or mismatched profile.
 
-```powershell
-vagrant ssh
+### Diagnostics
+Use protected local authentication; do not place password on command line. Review `foundation-manifest.json` if produced and repository package versions.
+
+### Corrective action
+Use `LATEST_AVAILABLE` or an approved newer pin. SQL Server 2022 requires at least `16.0.4100.1`; 2019 profile requires at least `15.0.4003.23`.
+
+### Resume or rebuild?
+Clean rebuild with corrected package selection.
+
+### Verification
+Stage 05 records a passing resolved product version in the manifest.
+
+## Stage 05/08 SQL Server Agent or Agent XPs failure
+
+### Meaning
+Validation cannot prove Linux Agent configuration through `mssql.conf` or SQL `Agent XPs`.
+
+### Likely causes
+Missing/false `[sqlagent] enabled`, stale generated scripts, failed restart, or Agent XPs not enabled.
+
+### Diagnostics
+```bash
 sudo /opt/mssql/bin/mssql-conf get sqlagent.enabled
 sudo sed -n '/^\[sqlagent\]/,/^\[/p' /var/opt/mssql/mssql.conf
-sudo systemctl status mssql-server --no-pager
+# Run sqlcmd interactively/protected; query sys.configurations for Agent XPs.
 ```
 
-If `/var/opt/mssql/mssql.conf` shows `enabled = true`, regenerate the Admin package from this repository and resume the build so stage 05 uses the fallback parser:
+### Corrective action
+Regenerate current package. For diagnosis only, set Agent and restart; normal deliverables should be produced by scripted configuration, not undocumented manual repair.
 
+### Resume or rebuild?
+Resume after a fully understood safe correction; prefer clean rebuild for distributable evidence.
+
+### Verification
+Stage validation accepts persisted Agent setting or effective Agent XPs and reports PASS.
+
+## Validation stage fails or reports `vagrant up failed`
+
+### Meaning
+Vagrant is propagating a nonzero guest validation result; it is not necessarily a Vagrant engine failure.
+
+### Likely causes
+Missing package/tool, inactive service, no listener/login, wrong version/edition, contained authentication/memory/Agent mismatch, or temporary DB create/drop failure.
+
+### Diagnostics
+Inspect `build.log`, exact stage log, service journal, and generated reports. Stage 05 does not create a Windchill database; it creates and drops only `FoundationValidation`.
+
+### Corrective action
+Correct the exact failed gate. Do not bypass validation to package an unknown image.
+
+### Resume or rebuild?
+Healthy service with one understood correctable setting may resume; credential/configuration/corruption uncertainty requires rebuild.
+
+### Verification
+Stages 05 and 08 finish and `FoundationValidation` is absent.
+
+## Oracle media appears in a SQL Server package
+
+### Meaning
+Package was generated from stale/incorrect templates or wrong provider output.
+
+### Likely causes
+Old ZIP, manually copied Oracle files, or non-current generator.
+
+### Diagnostics
 ```powershell
-pwsh .\Resume-Foundation-Build.ps1 -BuildDirectory '<build-dir>'
+Get-Content .\config.json -Raw | ConvertFrom-Json | Select-Object -ExpandProperty profile
+Test-Path .\scripts\database-providers\oracle
 ```
 
-If the value is missing or false, rerun stage 04 by cleaning and rebuilding, or set it manually for diagnosis only:
+### Corrective action
+Generate from a SQL Server profile with current source. Generated SQL Server packages must omit Oracle provider files/media checks.
 
-```powershell
-vagrant ssh
-sudo /opt/mssql/bin/mssql-conf set sqlagent.enabled true
-sudo systemctl restart mssql-server
-```
+### Resume or rebuild?
+Do not use that package; regenerate and clean rebuild.
 
-Then resume the generated package. The production POC path should configure this automatically; manual changes are only for investigating a partially built VM.
+### Verification
+Package name includes `sqlserver`, provider is `SQLSERVER`, and Oracle provider path is absent.
 
-## What stage 05 (`05-validate-database`) checks
+## Reboot, SSH, or shared-folder failure after sanitization
 
-Stage 05 is not creating a Windchill database. It is a gate that proves the foundation SQL Server instance is usable before the VM is sanitized and boxed. The stage checks that:
+### Meaning
+Provisioning may have completed, but host reboot validation cannot reconnect, or an old `vagrant reload` path attempts to remount missing `vboxsf` Guest Additions.
 
-- `mssql-server`, `sqlservr`, and `sqlcmd` are installed.
-- `mssql-server` is enabled, active, and listening on the configured local port.
-- SQL authentication works with the protected `saPassword` from `secrets.json`.
-- SQL Server reports version 16.x and meets the configured CU10-or-later minimum.
-- Developer Edition, contained database authentication, SQL Server Agent/Agent XPs, and max memory match the profile.
-- A temporary `FoundationValidation` database can be created and removed.
+### Likely causes
+Stale package, slow reboot, SSH forwarding issue, machine identity cleanup interaction, or incompatible/missing Guest Additions.
 
-A `vagrant up failed` message at this point means Vagrant is reporting that the Linux validation script returned a non-zero exit code. Use the `Log command` shown by `Start-Foundation-Build.ps1` first, then use `vagrant ssh` from the build directory for deeper inspection.
-
-## Stage 05 reports `No setting for the given option` for `sqlagent.enabled`
-
-Meaning: SQL Server is active, but the prior package did not persist the `[sqlagent] enabled = true` entry in `/var/opt/mssql/mssql.conf`, or the `mssql-conf get` output was parsed as a setting value. SQL Server Agent on modern Linux SQL Server is enabled with `mssql-conf set sqlagent.enabled true` and a service restart; SSMS visibility also depends on the SQL `Agent XPs` option.
-
-What to do:
-
-1. Regenerate the Admin package so stage 04 persists `[sqlagent] enabled = true`, enables `Agent XPs`, and stage 05 ignores `No setting...` as a missing value instead of treating it as the value.
-2. For an existing failed VM, inspect the state:
-
-```powershell
-vagrant ssh
-sudo /opt/mssql/bin/mssql-conf get sqlagent.enabled
-sudo sed -n '/^\[sqlagent\]/,/^\[/p' /var/opt/mssql/mssql.conf
-/opt/mssql-tools18/bin/sqlcmd -S localhost,1433 -U sa -C -Q "SELECT value_in_use FROM sys.configurations WHERE name = 'Agent XPs';"
-```
-
-3. If you are only diagnosing the existing VM, you can apply the expected setting manually and then resume:
-
-```powershell
-vagrant ssh
-sudo /opt/mssql/bin/mssql-conf set sqlagent.enabled true
-sudo systemctl restart mssql-server
-exit
-pwsh .\Resume-Foundation-Build.ps1 -BuildDirectory '<build-dir>'
-```
-
-For the normal POC path, prefer a clean rebuild with the regenerated package so the final `.box` is produced only from scripted configuration.
-
-## Failure after stage 08 before packaging: guest not ready for inline reboot
-
-Meaning: provisioning completed through SQL Server validation and sanitization, but the old Vagrantfile attempted an additional inline guest reboot as a shell provisioner. After sanitization, guest identity cleanup can make that inline guest-operation path fragile even though the VM itself is healthy.
-
-What changed: reboot persistence is now orchestrated from `Start-Foundation-Build.ps1` with an SSH-triggered guest reboot, an SSH readiness loop, and inline post-reboot SQL Server checks. This keeps the reboot validation requirement without asking Vagrant to remount VirtualBox shared folders after sanitization.
-
-What to do:
-
-1. Regenerate the Admin package from the updated repository.
-2. Prefer a clean rebuild so the generated Vagrantfile no longer contains `inline: 'reboot'`.
-3. If investigating the existing VM, run these commands from its build directory:
-
+### Diagnostics
+From build directory:
 ```powershell
 vagrant status
-vagrant ssh -c 'sudo nohup /usr/sbin/shutdown -r now >/dev/null 2>&1 &'
-# wait about 1-2 minutes, then verify SSH and SQL Server
-vagrant ssh -c "sudo systemctl is-active --quiet mssql-server && sudo ss -ltn | grep -q ':1433 '"
+vagrant ssh
+vagrant ssh-config
+```
+Inspect VirtualBox logs and `build.log`. Do not repeatedly reload blindly.
+
+### Corrective action
+Regenerate current package, whose launcher triggers reboot over SSH rather than `vagrant reload`. If initial provisioning cannot mount `/vagrant`, use a base box with compatible Guest Additions.
+
+### Resume or rebuild?
+If all stages passed and VM is healthy, resume may finish reboot/package/publication. Unknown identity/shared-folder state: rebuild.
+
+### Verification
+SSH returns after reboot; SQL service is enabled/active, port listens, and local authentication succeeds.
+
+## Stale global status, orphaned VM, box collision, or existing output
+
+### Meaning
+Vagrant/VirtualBox/output resources from earlier runs conflict or no longer map cleanly.
+
+### Likely causes
+Manual folder deletion, duplicate `vm.name`, interrupted cleanup, duplicate box name/version, or generator output without `-Force`.
+
+### Diagnostics
+```powershell
+vagrant global-status
+vagrant global-status --prune
+vagrant box list
+VBoxManage list vms
+Get-ChildItem .\output
 ```
 
-If those commands pass, the SQL Server foundation itself is healthy; the failure was in the old host-side reboot orchestration or VirtualBox shared-folder remount path.
+### Corrective action
+Use project cleanup while build metadata exists. Prune stale status. Confirm ownership before destructively removing orphaned VirtualBox VMs. Choose a unique local box name or remove obsolete version. Use generator `-Force` only when replacing derived output intentionally.
+
+### Resume or rebuild?
+Resolve catalog/output conflicts and retry. Orphaned/unknown build VM should be destroyed and rebuilt.
+
+### Verification
+Global status, VirtualBox VM list, box list, and output directory show only intended resources.
+
+## Checksum validation fails
+
+### Meaning
+The ZIP or `.box` bytes do not match the provided SHA-256 evidence.
+
+### Likely causes
+Incomplete copy/download, modified artifact, mismatched checksum file, or corruption.
+
+### Diagnostics
+```powershell
+Get-FileHash -Algorithm SHA256 -LiteralPath '<artifact>'
+Get-Content '<artifact>.sha256'
+```
+
+### Corrective action
+Do not use the artifact. Recopy from trusted source or regenerate/republish it. Note that the generated-package ZIP checksum line contains hash plus filename, while the published box checksum currently contains the lowercase hash only.
+
+### Resume or rebuild?
+Repackage/republish if source VM is trusted; otherwise clean rebuild.
+
+### Verification
+Calculated lowercase hash exactly matches recorded hash.

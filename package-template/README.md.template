@@ -26,6 +26,19 @@ If `VBoxManage` is not on `PATH`, the prerequisite checker also looks for `C:\Pr
 4. If the build fails after a VM has been created, correct the issue and run the resume command printed in the error output: `pwsh .\Resume-Foundation-Build.ps1 -BuildDirectory '<build-dir>'`.
 5. If the VM should be discarded, run the cleanup command printed in the error output: `pwsh .\Clean-Foundation-Build.ps1 -BuildDirectory '<build-dir>'`.
 
+Run all package commands from this extracted package directory. The start launcher copies this package to the profile's timestamped build directory, runs Vagrant there, reboots and validates SQL Server, packages the VM, and publishes the box and evidence to the configured mock repository.
+
+Monitor from a second PowerShell window without interrupting the original build:
+
+```powershell
+Get-Content -Path '<build-dir>\build.log' -Tail 100 -Wait
+cd '<build-dir>'
+vagrant status
+vagrant ssh
+```
+
+Guest stage logs are under `/var/lib/windchill-foundation/logs`. Type `exit` to leave SSH without stopping the VM. Successful completion prints the mock publication directory and leaves the build VM halted.
+
 ## Command reference
 
 | Task | Command |
@@ -36,5 +49,9 @@ If `VBoxManage` is not on `PATH`, the prerequisite checker also looks for `C:\Pr
 | Check host prerequisites | `pwsh .\Test-Prerequisites.ps1 -ConfigPath .\config.json` |
 
 `Clean-Foundation-Build.ps1` is the supported cleanup path because it runs Vagrant cleanup before removing the build directory. Do not rely on deleting files alone when VirtualBox still has a registered VM.
+
+`Resume-Foundation-Build.ps1` reruns Vagrant provisioning (completed stage markers are skipped), performs reboot validation, then finishes halt, package, checksum, and publication. Use it only for a known recoverable failure. If SQL Server setup partially completed with a bad password or unknown configuration, clean and rebuild instead.
+
+The extracted package and timestamped build directory both contain `secrets.json`. Protect both locations and remove the extracted secret plus clean the build directory when the authorized validation is complete.
 
 Oracle media is not required for this SQL Server package. The Oracle provider is disabled for the current POC because it requires approved Oracle 19c RU and organization-provided patch media.
