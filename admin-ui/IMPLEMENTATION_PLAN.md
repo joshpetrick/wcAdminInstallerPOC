@@ -147,3 +147,25 @@ its package statement. Restored the public scanner abstraction with its `scan`
 and `isScanning` contracts, added documentation, and checked all Java sources to
 confirm no other source file contains only a package declaration. A dependency-
 free `javac` compilation of the scanner interface and its result record passed.
+
+## Corrective follow-up — profile form binding
+
+The profile form failed during Thymeleaf rendering because `ProfileDraft` exposed
+public fields but not JavaBean accessors. Spring's form binding requires readable
+and writable bean properties for every `th:field`. Converted the form DTO to
+private validated fields with matching getters and setters, updated profile
+serialization to use those accessors, and restored static imports that the prior
+formatting helper had removed from the tests. Added JavaBeans introspection
+coverage for every template-bound property and an MVC test that renders
+`GET /profiles/new` as an administrator.
+
+Validation performed:
+
+* A dependency-free `javac`/`java.beans.Introspector` harness verified that all
+  twelve fields referenced by the Thymeleaf form have matching readable and
+  writable JavaBean methods.
+* `clang-format --dry-run --Werror` and `git diff --check` passed.
+* `mvn -q -f admin-ui/pom.xml test` remains blocked during parent POM resolution
+  by this environment's HTTP 403 response from Maven Central. The new MVC test
+  was therefore added but not executed here; the supplied Windows log confirms
+  that the application itself starts and Flyway V1 applies successfully.

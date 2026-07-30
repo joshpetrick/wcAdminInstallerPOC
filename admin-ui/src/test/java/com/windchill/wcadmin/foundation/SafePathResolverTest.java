@@ -1,8 +1,12 @@
 package com.windchill.wcadmin.foundation;
 
-import java.nio.file.*;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import org.junit.jupiter.api.*;
+import java.nio.file.Path;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class SafePathResolverTest {
     @TempDir Path root;

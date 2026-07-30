@@ -57,11 +57,11 @@ public class FileProfileStore implements ProfileStore {
     }
 
     public ProfileDocument create(ProfileDraft d) {
-        safeId(d.profileId);
-        if (findById(d.profileId).isPresent())
+        safeId(d.getProfileId());
+        if (findById(d.getProfileId()).isPresent())
             throw new IllegalArgumentException("Profile ID already exists");
         ObjectNode n = build(d, null);
-        return write(n, d.profileId + ".json", null, "PROFILE_CREATED");
+        return write(n, d.getProfileId() + ".json", null, "PROFILE_CREATED");
     }
 
     public ProfileDocument update(String id, ProfileDraft d, long expected) {
@@ -99,51 +99,52 @@ public class FileProfileStore implements ProfileStore {
     ObjectNode build(ProfileDraft d, ObjectNode n) {
         if (n == null)
             n = mapper.createObjectNode();
-        n.put("profileId", d.profileId);
-        n.put("displayName", d.displayName);
-        n.put("windchillVersion", d.windchillVersion);
+        n.put("profileId", d.getProfileId());
+        n.put("displayName", d.getDisplayName());
+        n.put("windchillVersion", d.getWindchillVersion());
         n.put("compatibilityStatus", "POC_NOT_CERTIFIED");
         n.put("provider", "virtualbox");
-        n.put("artifactVersion", d.artifactVersion);
+        n.put("artifactVersion", d.getArtifactVersion());
         var os = n.withObject("/baseOperatingSystem");
         os.put("distribution", "AlmaLinux");
-        os.put("majorVersion", d.osMajor);
-        os.put("minimumMinorVersion", d.minimumMinorVersion);
+        os.put("majorVersion", d.getOsMajor());
+        os.put("minimumMinorVersion", d.getMinimumMinorVersion());
         os.put("allowLaterMinorVersions", true);
-        os.putIfAbsent("vagrantBox", new TextNode("almalinux/" + d.osMajor));
+        os.putIfAbsent("vagrantBox", new TextNode("almalinux/" + d.getOsMajor()));
         os.putIfAbsent("vagrantBoxVersion", new TextNode(""));
         var vm = n.withObject("/vm");
-        vm.putIfAbsent("name", new TextNode(d.profileId + "-build"));
-        vm.putIfAbsent(
-            "hostname", new TextNode(d.profileId.substring(0, Math.min(50, d.profileId.length()))));
-        vm.put("cpus", d.cpus);
-        vm.put("memoryMb", d.memoryMb);
-        vm.put("primaryDiskGb", d.diskGb);
+        vm.putIfAbsent("name", new TextNode(d.getProfileId() + "-build"));
+        vm.putIfAbsent("hostname",
+            new TextNode(d.getProfileId().substring(0, Math.min(50, d.getProfileId().length()))));
+        vm.put("cpus", d.getCpus());
+        vm.put("memoryMb", d.getMemoryMb());
+        vm.put("primaryDiskGb", d.getDiskGb());
         vm.putIfAbsent("headless", BooleanNode.TRUE);
         var j = n.withObject("/java");
         j.put("vendor", "Amazon Corretto");
-        j.put("majorVersion", d.javaMajor);
+        j.put("majorVersion", d.getJavaMajor());
         j.putIfAbsent("installationDirectory", new TextNode("/opt/java"));
         j.putIfAbsent("javaHomeSymlink", new TextNode("/opt/java/current"));
         j.putIfAbsent("downloadAutomatically", BooleanNode.TRUE);
         var db = n.withObject("/database");
         db.put("provider", "SQLSERVER");
-        db.put("profileId", "sqlserver-" + d.sqlMajor + "-developer-linux");
+        db.put("profileId", "sqlserver-" + d.getSqlMajor() + "-developer-linux");
         db.remove("oracle");
         var s = db.withObject("/sqlServer");
-        s.put("majorVersion", d.sqlMajor);
+        s.put("majorVersion", d.getSqlMajor());
         s.put("edition", "Developer");
         s.put("installationSource", "MICROSOFT_PACKAGE_REPOSITORY");
         s.put("repositoryPlatform", "rhel");
-        s.put("repositoryMajorVersion", Integer.parseInt(d.osMajor));
+        s.put("repositoryMajorVersion", Integer.parseInt(d.getOsMajor()));
         s.putIfAbsent("packageVersionPolicy", new TextNode("LATEST_AVAILABLE"));
         s.putIfAbsent("pinnedPackageVersion", new TextNode(""));
-        s.put("minimumProductVersion", d.sqlMajor.equals("2022") ? "16.0.4100.1" : "15.0.4003.23");
+        s.put("minimumProductVersion",
+            d.getSqlMajor().equals("2022") ? "16.0.4100.1" : "15.0.4003.23");
         s.put("port", 1433);
         s.putIfAbsent("enableAgent", BooleanNode.TRUE);
         s.putIfAbsent("enableContainedDatabaseAuthentication", BooleanNode.TRUE);
         s.put("createWindchillDatabase", false);
-        s.put("maxMemoryMb", d.maxMemoryMb);
+        s.put("maxMemoryMb", d.getMaxMemoryMb());
         s.putIfAbsent("dataDirectory", new TextNode("/var/opt/mssql/data"));
         s.putIfAbsent("logDirectory", new TextNode("/var/opt/mssql/log"));
         s.putIfAbsent("backupDirectory", new TextNode("/var/opt/mssql/backup"));
