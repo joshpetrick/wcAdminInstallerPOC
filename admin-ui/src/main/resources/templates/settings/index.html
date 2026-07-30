@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Repository settings</title>
+    <link rel="stylesheet" href="/css/app.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand">Windchill Foundation Manager</div>
+      <span class="env">Internal administration</span>
+    </header>
+    <div class="shell">
+      <nav aria-label="Primary">
+        <a href="/">Dashboard</a><a href="/foundations">Foundations</a
+        ><a href="/profiles">Profiles</a><a href="/users">Users</a
+        ><a href="/audit">Audit</a><a href="/settings">Settings</a
+        ><a href="/account/password">Account</a>
+        <form method="post" action="/logout">
+          <input type="hidden" name="_csrf" th:value="${_csrf.token}" /><button
+            class="btn"
+          >
+            Sign out
+          </button>
+        </form>
+      </nav>
+      <main>
+        <h1>Repository settings</h1>
+        <div class="alert" th:if="${testResult}" th:text="${testResult}"></div>
+        <form method="post" action="/settings">
+          <input type="hidden" name="_csrf" th:value="${_csrf.token}" /><label
+            >Foundation repository root<input
+              name="foundationRoot"
+              th:value="${foundationRoot}"
+              placeholder="\\server\SharedImages" /></label
+          ><label
+            >Profile repository root<input
+              name="profileRoot"
+              th:value="${profileRoot}" /></label
+          ><button class="btn primary">Save settings</button>
+        </form>
+        <p>
+          The application uses its process identity. UNC paths are preferred for
+          Windows services; no credentials are stored.
+        </p>
+      </main>
+    </div>
+  </body>
+</html>
