@@ -1,0 +1,1 @@
+package com.windchill.wcadmin.settings; import org.springframework.data.jpa.repository.JpaRepository; public interface SettingRepository extends JpaRepository<ApplicationSetting,String>{}

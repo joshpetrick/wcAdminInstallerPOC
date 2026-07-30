@@ -33,6 +33,7 @@ Use this README to choose the right chapter; keep it open as the documentation i
 | [07 — Artifacts and success validation](docs/07-artifacts-and-success-validation.md) | Definitive success criteria, output locations, checksums, manifests, and manual second-VM validation. |
 | [08 — Command reference](docs/08-command-reference.md) | Concise, task-oriented commands with required working directories and cautions. |
 | [09 — Glossary](docs/09-glossary.md) | Definitions for Vagrant, project, profile, image, and certification terms. |
+| [10 — Foundation Manager Admin UI](docs/10-foundation-manager-admin-ui.md) | Web administration architecture, deployment, security, repositories, profiles, and troubleshooting. |
 
 ### Recommended reading order
 
@@ -115,3 +116,8 @@ pwsh .\Clean-Foundation-Build.ps1 -BuildDirectory 'C:\WindchillFoundationPOC\Bui
 ```
 
 The complete procedure, expected filenames, and validation steps are in [02 — Admin build procedure](docs/02-admin-build-procedure.md) and [07 — Artifacts and success validation](docs/07-artifacts-and-success-validation.md).
+
+
+## Windchill Foundation Manager Admin UI
+
+The additive `admin-ui/` application provides authenticated inventory, safe metadata downloads, generator-compatible profile forms, repository settings, user administration, and audits. It builds as an executable Java 21 JAR and does not change or become a dependency of package generation or Vagrant. See [chapter 10](docs/10-foundation-manager-admin-ui.md) and [`admin-ui/README.md`](admin-ui/README.md).
