@@ -13,70 +13,397 @@
     </header>
     <div class="shell">
       <nav aria-label="Primary">
-        <a href="/">Dashboard</a><a href="/foundations">Foundations</a
-        ><a href="/profiles">Profiles</a><a href="/users">Users</a
-        ><a href="/audit">Audit</a><a href="/settings">Settings</a
-        ><a href="/account/password">Account</a>
+        <a href="/">Dashboard</a>
+        <a href="/foundations">Foundations</a>
+        <a href="/profiles">Profiles</a>
+        <a href="/users">Users</a>
+        <a href="/audit">Audit</a>
+        <a href="/settings">Settings</a>
+        <a href="/account/password">Account</a>
         <form method="post" action="/logout">
-          <input type="hidden" name="_csrf" th:value="${_csrf.token}" /><button
-            class="btn"
-          >
-            Sign out
-          </button>
+          <input type="hidden" name="_csrf" th:value="${_csrf.token}" />
+          <button class="btn">Sign out</button>
         </form>
       </nav>
       <main>
-        <h1>Create generator-compatible profile</h1>
-        <form method="post" action="/profiles" th:object="${profile}">
-          <input type="hidden" name="_csrf" th:value="${_csrf.token}" />
-          <div class="alert" th:if="${#fields.hasAnyErrors()}">
-            Correct the highlighted fields before saving.
+        <div class="page-heading">
+          <div>
+            <p class="eyebrow">Profiles</p>
+            <h1>Create foundation profile</h1>
+            <p class="page-description">
+              Define the generator inputs for a reusable Windchill foundation
+              image.
+            </p>
           </div>
-          <h2>Identity and target</h2>
-          <label
-            >Profile ID<input
-              th:field="*{profileId}"
-              required
-              pattern="[a-z0-9][a-z0-9.-]{2,149}" /></label
-          ><label
-            >Display name<input th:field="*{displayName}" required /></label
-          ><label
-            >Windchill version<input
-              th:field="*{windchillVersion}"
-              required /></label
-          ><label
-            >Artifact version<input th:field="*{artifactVersion}" required
-          /></label>
-          <h2>Guest and VM</h2>
-          <label
-            >AlmaLinux major<select th:field="*{osMajor}">
-              <option value="8">8</option>
-              <option value="9">9</option>
-            </select></label
-          ><label
-            >Minimum minor<input
-              type="number"
-              th:field="*{minimumMinorVersion}" /></label
-          ><label>CPUs<input type="number" th:field="*{cpus}" /></label
-          ><label>Memory MB<input type="number" th:field="*{memoryMb}" /></label
-          ><label>Disk GB<input type="number" th:field="*{diskGb}" /></label>
-          <h2>Java and database</h2>
-          <label
-            >Corretto major<select th:field="*{javaMajor}">
-              <option value="11">11</option>
-              <option value="21">21</option>
-            </select></label
-          ><label
-            >SQL Server<select th:field="*{sqlMajor}">
-              <option value="2019">2019</option>
-              <option value="2022">2022</option>
-            </select></label
-          ><label
-            >SQL maximum memory MB<input
-              type="number"
-              th:field="*{maxMemoryMb}" /></label
-          ><button class="btn primary">Validate and save</button>
-          <a class="btn" href="/profiles">Cancel</a>
+        </div>
+
+        <form
+          class="profile-form"
+          method="post"
+          action="/profiles"
+          th:object="${profile}"
+        >
+          <input type="hidden" name="_csrf" th:value="${_csrf.token}" />
+
+          <section
+            class="validation-summary"
+            role="alert"
+            aria-labelledby="validation-summary-title"
+            tabindex="-1"
+            th:if="${#fields.hasAnyErrors()}"
+          >
+            <h2 id="validation-summary-title">Review the highlighted fields</h2>
+            <p>The profile was not saved. Correct the following information:</p>
+            <ul>
+              <li th:each="error : ${#fields.allErrors()}" th:text="${error}">
+                Validation message
+              </li>
+            </ul>
+          </section>
+
+          <section class="form-section" aria-labelledby="identity-heading">
+            <div class="form-section-heading">
+              <h2 id="identity-heading">Identity and target</h2>
+              <p>
+                Names and versions used by the package generator and artifact
+                inventory.
+              </p>
+            </div>
+            <div class="form-grid">
+              <div class="field-group field-span-2">
+                <label for="profileId"
+                  >Profile ID <span aria-hidden="true">*</span></label
+                >
+                <input
+                  class="input-medium"
+                  th:field="*{profileId}"
+                  th:errorclass="is-invalid"
+                  aria-describedby="profileId-hint profileId-error"
+                  maxlength="149"
+                  required
+                  pattern="[a-z0-9][a-z0-9.-]{2,149}"
+                />
+                <p class="field-hint" id="profileId-hint">
+                  Lowercase letters, numbers, dots, and hyphens.
+                  <span class="field-example"
+                    >Example: windchill-13.1.2-foundation-sqlserver</span
+                  >
+                </p>
+                <p
+                  class="field-error"
+                  id="profileId-error"
+                  th:if="${#fields.hasErrors('profileId')}"
+                  th:errors="*{profileId}"
+                >
+                  Enter a valid profile ID.
+                </p>
+              </div>
+
+              <div class="field-group field-span-2">
+                <label for="displayName"
+                  >Display name <span aria-hidden="true">*</span></label
+                >
+                <input
+                  class="input-long"
+                  th:field="*{displayName}"
+                  th:errorclass="is-invalid"
+                  aria-describedby="displayName-hint displayName-error"
+                  maxlength="200"
+                  required
+                />
+                <p class="field-hint" id="displayName-hint">
+                  A recognizable name shown to administrators.
+                  <span class="field-example">
+                    Example: Windchill 13.1.2 Foundation POC - SQL Server 2022
+                    Developer
+                  </span>
+                </p>
+                <p
+                  class="field-error"
+                  id="displayName-error"
+                  th:if="${#fields.hasErrors('displayName')}"
+                  th:errors="*{displayName}"
+                >
+                  Enter a display name.
+                </p>
+              </div>
+
+              <div class="field-group">
+                <label for="windchillVersion">
+                  Windchill version <span aria-hidden="true">*</span>
+                </label>
+                <input
+                  class="input-version"
+                  th:field="*{windchillVersion}"
+                  th:errorclass="is-invalid"
+                  aria-describedby="windchillVersion-hint windchillVersion-error"
+                  maxlength="40"
+                  inputmode="decimal"
+                  required
+                />
+                <p class="field-hint" id="windchillVersion-hint">
+                  Four-part target version.
+                  <span class="field-example">Example: 13.1.2.0</span>
+                </p>
+                <p
+                  class="field-error"
+                  id="windchillVersion-error"
+                  th:if="${#fields.hasErrors('windchillVersion')}"
+                  th:errors="*{windchillVersion}"
+                >
+                  Enter a four-part Windchill version.
+                </p>
+              </div>
+
+              <div class="field-group">
+                <label for="artifactVersion">
+                  Artifact version <span aria-hidden="true">*</span>
+                </label>
+                <input
+                  class="input-version"
+                  th:field="*{artifactVersion}"
+                  th:errorclass="is-invalid"
+                  aria-describedby="artifactVersion-hint artifactVersion-error"
+                  maxlength="50"
+                  required
+                />
+                <p class="field-hint" id="artifactVersion-hint">
+                  Version assigned to the generated package and box.
+                  <span class="field-example">Example: 0.1.0</span>
+                </p>
+                <p
+                  class="field-error"
+                  id="artifactVersion-error"
+                  th:if="${#fields.hasErrors('artifactVersion')}"
+                  th:errors="*{artifactVersion}"
+                >
+                  Enter an artifact version.
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <section class="form-section" aria-labelledby="guest-heading">
+            <div class="form-section-heading">
+              <h2 id="guest-heading">Guest operating system and VM</h2>
+              <p>Resource values applied to the VirtualBox build machine.</p>
+            </div>
+            <div class="form-grid form-grid-compact">
+              <div class="field-group">
+                <label for="osMajor">AlmaLinux major</label>
+                <select
+                  class="input-select"
+                  th:field="*{osMajor}"
+                  th:errorclass="is-invalid"
+                  aria-describedby="osMajor-hint osMajor-error"
+                >
+                  <option value="8">8</option>
+                  <option value="9">9</option>
+                </select>
+                <p class="field-hint" id="osMajor-hint">
+                  Must match the SQL Server repository generation.
+                </p>
+                <p
+                  class="field-error"
+                  id="osMajor-error"
+                  th:if="${#fields.hasErrors('osMajor')}"
+                  th:errors="*{osMajor}"
+                >
+                  Select a compatible AlmaLinux release.
+                </p>
+              </div>
+
+              <div class="field-group">
+                <label for="minimumMinorVersion">Minimum minor</label>
+                <input
+                  class="input-number"
+                  type="number"
+                  min="6"
+                  max="99"
+                  th:field="*{minimumMinorVersion}"
+                  th:errorclass="is-invalid"
+                  aria-describedby="minimumMinorVersion-hint minimumMinorVersion-error"
+                />
+                <p class="field-hint" id="minimumMinorVersion-hint">
+                  <span class="field-example"
+                    >Example: 6 for AlmaLinux 9.6</span
+                  >
+                </p>
+                <p
+                  class="field-error"
+                  id="minimumMinorVersion-error"
+                  th:if="${#fields.hasErrors('minimumMinorVersion')}"
+                  th:errors="*{minimumMinorVersion}"
+                >
+                  Enter a valid minor version.
+                </p>
+              </div>
+
+              <div class="field-group">
+                <label for="cpus">CPUs</label>
+                <input
+                  class="input-number"
+                  type="number"
+                  min="1"
+                  max="32"
+                  th:field="*{cpus}"
+                  th:errorclass="is-invalid"
+                  aria-describedby="cpus-hint cpus-error"
+                />
+                <p class="field-hint" id="cpus-hint">
+                  Virtual CPU count.
+                  <span class="field-example">Typical: 6</span>
+                </p>
+                <p
+                  class="field-error"
+                  id="cpus-error"
+                  th:if="${#fields.hasErrors('cpus')}"
+                  th:errors="*{cpus}"
+                >
+                  Enter 1 to 32 CPUs.
+                </p>
+              </div>
+
+              <div class="field-group">
+                <label for="memoryMb">Memory (MB)</label>
+                <input
+                  class="input-number-wide"
+                  type="number"
+                  min="4096"
+                  max="131072"
+                  step="1024"
+                  th:field="*{memoryMb}"
+                  th:errorclass="is-invalid"
+                  aria-describedby="memoryMb-hint memoryMb-error"
+                />
+                <p class="field-hint" id="memoryMb-hint">
+                  Must exceed SQL memory plus OS overhead.
+                  <span class="field-example">Typical: 12288</span>
+                </p>
+                <p
+                  class="field-error"
+                  id="memoryMb-error"
+                  th:if="${#fields.hasErrors('memoryMb')}"
+                  th:errors="*{memoryMb}"
+                >
+                  Enter 4096 to 131072 MB.
+                </p>
+              </div>
+
+              <div class="field-group">
+                <label for="diskGb">Primary disk (GB)</label>
+                <input
+                  class="input-number-wide"
+                  type="number"
+                  min="40"
+                  max="2048"
+                  th:field="*{diskGb}"
+                  th:errorclass="is-invalid"
+                  aria-describedby="diskGb-hint diskGb-error"
+                />
+                <p class="field-hint" id="diskGb-hint">
+                  Virtual disk capacity.
+                  <span class="field-example">Typical: 250</span>
+                </p>
+                <p
+                  class="field-error"
+                  id="diskGb-error"
+                  th:if="${#fields.hasErrors('diskGb')}"
+                  th:errors="*{diskGb}"
+                >
+                  Enter 40 to 2048 GB.
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <section class="form-section" aria-labelledby="software-heading">
+            <div class="form-section-heading">
+              <h2 id="software-heading">Java and database</h2>
+              <p>Select the supported runtime and database combination.</p>
+            </div>
+            <div class="form-grid form-grid-compact">
+              <div class="field-group">
+                <label for="javaMajor">Amazon Corretto major</label>
+                <select
+                  class="input-select"
+                  th:field="*{javaMajor}"
+                  th:errorclass="is-invalid"
+                  aria-describedby="javaMajor-hint javaMajor-error"
+                >
+                  <option value="11">11</option>
+                  <option value="21">21</option>
+                </select>
+                <p class="field-hint" id="javaMajor-hint">
+                  Select the version required by the Windchill target.
+                </p>
+                <p
+                  class="field-error"
+                  id="javaMajor-error"
+                  th:if="${#fields.hasErrors('javaMajor')}"
+                  th:errors="*{javaMajor}"
+                >
+                  Select a supported Java major version.
+                </p>
+              </div>
+
+              <div class="field-group">
+                <label for="sqlMajor">SQL Server release</label>
+                <select
+                  class="input-select-wide"
+                  th:field="*{sqlMajor}"
+                  th:errorclass="is-invalid"
+                  aria-describedby="sqlMajor-hint sqlMajor-error"
+                >
+                  <option value="2019">2019 Developer</option>
+                  <option value="2022">2022 Developer</option>
+                </select>
+                <p class="field-hint" id="sqlMajor-hint">
+                  SQL Server 2019 requires AlmaLinux 8; 2022 requires AlmaLinux
+                  9.
+                </p>
+                <p
+                  class="field-error"
+                  id="sqlMajor-error"
+                  th:if="${#fields.hasErrors('sqlMajor')}"
+                  th:errors="*{sqlMajor}"
+                >
+                  Select a compatible SQL Server release.
+                </p>
+              </div>
+
+              <div class="field-group">
+                <label for="maxMemoryMb">SQL maximum memory (MB)</label>
+                <input
+                  class="input-number-wide"
+                  type="number"
+                  min="1024"
+                  max="129024"
+                  step="512"
+                  th:field="*{maxMemoryMb}"
+                  th:errorclass="is-invalid"
+                  aria-describedby="maxMemoryMb-hint maxMemoryMb-error"
+                />
+                <p class="field-hint" id="maxMemoryMb-hint">
+                  Leave at least 2048 MB for the guest OS.
+                  <span class="field-example">Typical: 4096</span>
+                </p>
+                <p
+                  class="field-error"
+                  id="maxMemoryMb-error"
+                  th:if="${#fields.hasErrors('maxMemoryMb')}"
+                  th:errors="*{maxMemoryMb}"
+                >
+                  Enter a valid SQL memory limit.
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <div class="form-actions">
+            <button class="btn primary" type="submit">Validate and save</button>
+            <a class="btn" href="/profiles">Cancel</a>
+          </div>
         </form>
       </main>
     </div>

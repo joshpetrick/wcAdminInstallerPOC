@@ -11,9 +11,11 @@ import org.springframework.web.bind.annotation.*;
 @Controller
 public class ProfileController {
     final ProfileStore store;
+    final ProfileDraftValidator draftValidator;
 
-    ProfileController(ProfileStore s) {
+    ProfileController(ProfileStore s, ProfileDraftValidator draftValidator) {
         store = s;
+        this.draftValidator = draftValidator;
     }
 
     @GetMapping("/profiles")
@@ -31,6 +33,7 @@ public class ProfileController {
 
     @PostMapping("/profiles")
     String create(@Valid @ModelAttribute("profile") ProfileDraft d, BindingResult b, Model m) {
+        draftValidator.validate(d, b);
         if (b.hasErrors()) {
             m.addAttribute("editing", false);
             return "profiles/form";

@@ -190,3 +190,31 @@ Validation performed:
 * `mvn -q -f admin-ui/pom.xml test` was invoked as the complete-suite command,
   but this environment still receives HTTP 403 while resolving the Spring Boot
   parent from Maven Central. No Maven test pass is claimed here.
+
+## Corrective follow-up — profile editor validation UX
+
+Rebuilt the profile editor into aligned responsive sections with deliberately
+sized text, version, numeric, and select controls. Added concise examples and
+field guidance, a focusable error summary listing every validation message,
+red invalid borders, and an inline error beneath each editable field. Added
+explicit Bean Validation messages and a cross-field form validator so OS/SQL
+compatibility and VM/SQL memory failures are attached to the relevant controls
+instead of surfacing as a generic save failure. Regression coverage now checks
+the cross-field errors, error markup for all twelve controls, invalid MVC form
+submission, and successful form rendering.
+
+Visual review could not be captured in this Linux environment because no browser
+or HTML screenshot engine is installed and Maven Central remains unavailable for
+starting the application. Responsive CSS and template structure were inspected
+statically; rendered review on Windows remains required before claiming visual
+acceptance.
+
+Validation performed:
+
+* Static template checks confirmed every field has `th:field` plus an inline
+  `th:errors` target, the error summary is present, and every option has a value.
+* `clang-format --dry-run --Werror`, `prettier --check`, and
+  `git diff --check` passed.
+* `mvn -q -f admin-ui/pom.xml test` remains blocked during parent resolution by
+  Maven Central HTTP 403 in this environment. The new unit and MVC regressions
+  were added but not executed here.
