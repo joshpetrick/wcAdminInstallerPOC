@@ -1,0 +1,29 @@
+spring:
+  application.name: Windchill Foundation Manager
+  profiles.default: dev
+  jpa:
+    open-in-view: false
+    hibernate.ddl-auto: validate
+  flyway.enabled: true
+server:
+  servlet:
+    session:
+      timeout: ${WCADMIN_SESSION_TIMEOUT:30m}
+      cookie:
+        http-only: true
+        secure: ${WCADMIN_SECURE_COOKIE:false}
+        same-site: strict
+        name: WCFMSESSION
+    session.tracking-modes: cookie
+wcadmin:
+  environment-name: ${WCADMIN_ENVIRONMENT_NAME:Development}
+  bootstrap:
+    username: ${WCADMIN_BOOTSTRAP_USERNAME:wcadmin}
+    password: ${WCADMIN_BOOTSTRAP_PASSWORD:wcadmin}
+  repository:
+    foundation-root: ${WCADMIN_FOUNDATION_REPOSITORY_ROOT:}
+    profile-root: ${WCADMIN_PROFILE_REPOSITORY_ROOT:../profiles}
+    max-metadata-bytes: 2097152
+  login:
+    threshold: 5
+    lockout: 15m
