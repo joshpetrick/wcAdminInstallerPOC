@@ -26,10 +26,12 @@ public class FileSystemFoundationScanner implements FoundationRepositoryScanner 
         json = j;
     }
 
+    @Override
     public boolean isScanning() {
         return running.get();
     }
 
+    @Override
     @Transactional
     public FoundationScanResult scan() {
         if (!running.compareAndSet(false, true))

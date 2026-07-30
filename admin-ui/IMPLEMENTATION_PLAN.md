@@ -138,3 +138,12 @@ Validation performed:
   stylesheet.
 * `mvn -q -f admin-ui/pom.xml test` remains blocked before compilation because
   Maven Central returns HTTP 403 in this environment; no test pass is claimed.
+
+## Corrective follow-up — scanner interface restoration
+
+The formatting pass exposed a defect in its import-grouping helper: the original
+single-line `FoundationRepositoryScanner` declaration was dropped, leaving only
+its package statement. Restored the public scanner abstraction with its `scan`
+and `isScanning` contracts, added documentation, and checked all Java sources to
+confirm no other source file contains only a package declaration. A dependency-
+free `javac` compilation of the scanner interface and its result record passed.
