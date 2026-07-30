@@ -77,3 +77,25 @@ Application sources/resources/tests below `admin-ui/`, root `README.md`, and `do
 ### Decisions and unresolved items
 
 Production uses PostgreSQL/external secrets and H2 is only dev/test. The initial default credential is development fallback only and persists until explicitly changed. UNC tests, Testcontainers, browser screenshots, scheduled scans, complete user CRUD, advanced inventory query controls, profile edit/history/diff, and generator compatibility execution remain unverified or incomplete and must be completed before production approval.
+
+## Corrective follow-up — portable Maven Wrapper
+
+The initial launchers delegated to a globally installed `mvn`, which violated
+the documented Maven Wrapper behavior and failed on a clean Windows host. Both
+launchers now bootstrap the pinned Maven Wrapper JAR and Maven 3.9.10 using
+Java alone. Windows reports a direct Java prerequisite error, removes partial
+downloads after failure, and provides proxy/firewall recovery guidance. The
+startup documentation now gives the exact `spring-boot:run` goal and explicitly
+warns that `spring-boot.cmd` is not a Maven goal.
+
+Validation performed for this follow-up:
+
+* A fake Java executable verified that the POSIX launcher delegates to
+  `org.apache.maven.wrapper.MavenWrapperMain` with the project directory and
+  forwards `spring-boot:run` unchanged.
+* `./admin-ui/mvnw --version` reached the bootstrap download and emitted the
+  intended actionable error because this environment still receives HTTP 403
+  from Maven Central. The wrapper no longer attempts to run a global `mvn`.
+* Windows batch execution could not be performed because this Linux environment
+  has no `cmd.exe`; the Windows launcher was reviewed statically.
+* `git diff --check` passed.

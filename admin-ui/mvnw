@@ -1,4 +1,41 @@
 #!/bin/sh
-set -e
+# Maven Wrapper startup script. Maven itself is downloaded; only Java 21 is required.
+set -eu
+
 BASE_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-exec mvn -f "$BASE_DIR/pom.xml" "$@"
+WRAPPER_DIR="$BASE_DIR/.mvn/wrapper"
+WRAPPER_JAR="$WRAPPER_DIR/maven-wrapper.jar"
+WRAPPER_URL="https://repo.maven.apache.org/maven2/org/apache/maven/wrapper/maven-wrapper/3.3.2/maven-wrapper-3.3.2.jar"
+
+if [ -n "${JAVA_HOME:-}" ]; then
+  JAVA_EXE="$JAVA_HOME/bin/java"
+else
+  JAVA_EXE=java
+fi
+
+if ! "$JAVA_EXE" -version >/dev/null 2>&1; then
+  echo "ERROR: Java 21 was not found. Set JAVA_HOME or add java to PATH." >&2
+  exit 1
+fi
+
+if [ ! -f "$WRAPPER_JAR" ]; then
+  mkdir -p "$WRAPPER_DIR"
+  echo "Downloading Maven Wrapper..."
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsSL "$WRAPPER_URL" -o "$WRAPPER_JAR" || rm -f "$WRAPPER_JAR"
+  elif command -v wget >/dev/null 2>&1; then
+    wget -q "$WRAPPER_URL" -O "$WRAPPER_JAR" || rm -f "$WRAPPER_JAR"
+  else
+    echo "ERROR: curl or wget is required for the first wrapper run." >&2
+    exit 1
+  fi
+fi
+
+if [ ! -s "$WRAPPER_JAR" ]; then
+  echo "ERROR: Maven Wrapper download failed. Check proxy/firewall settings and retry." >&2
+  exit 1
+fi
+
+exec "$JAVA_EXE" -classpath "$WRAPPER_JAR" \
+  "-Dmaven.multiModuleProjectDirectory=$BASE_DIR" \
+  org.apache.maven.wrapper.MavenWrapperMain "$@"

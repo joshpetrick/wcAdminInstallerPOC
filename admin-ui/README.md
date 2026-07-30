@@ -4,10 +4,21 @@ A Java 21, Spring Boot, server-rendered administration application. It indexes s
 
 ## Local development
 
+Install Java 21 and set `JAVA_HOME` (or put `java.exe` on `PATH`). A separate
+Maven installation is **not** required: the Maven Wrapper downloads the pinned
+Maven distribution on first use.
+
 ```powershell
 cd .\admin-ui
 .\mvnw.cmd spring-boot:run
 ```
+
+The Maven goal contains a colon: use `spring-boot:run`, not
+`spring-boot.cmd`. On Linux or macOS, use `./mvnw spring-boot:run`.
+
+If the first run cannot download Maven Wrapper, verify access to Maven Central
+and configure the service or shell proxy. Delete a partial
+`.mvn\wrapper\maven-wrapper.jar` before retrying.
 
 The default `dev` profile uses file-backed H2. The initial development account is `wcadmin` / `wcadmin`; change it immediately. Override it with `WCADMIN_BOOTSTRAP_USERNAME` and `WCADMIN_BOOTSTRAP_PASSWORD`. Bootstrap is idempotent and never resets an existing account.
 
