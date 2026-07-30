@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Foundation details</title>
+    <link rel="stylesheet" href="/css/app.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand">Windchill Foundation Manager</div>
+      <span class="env">Internal administration</span>
+    </header>
+    <div class="shell">
+      <nav aria-label="Primary">
+        <a href="/">Dashboard</a><a href="/foundations">Foundations</a
+        ><a href="/profiles">Profiles</a><a href="/users">Users</a
+        ><a href="/audit">Audit</a><a href="/settings">Settings</a
+        ><a href="/account/password">Account</a>
+        <form method="post" action="/logout">
+          <input type="hidden" name="_csrf" th:value="${_csrf.token}" /><button
+            class="btn"
+          >
+            Sign out
+          </button>
+        </form>
+      </nav>
+      <main>
+        <h1>Foundation details</h1>
+        <div class="grid">
+          <section class="card">
+            <h2>Identity</h2>
+            <p th:text="${foundation.boxFilename}"></p>
+            <p th:text="${foundation.compatibilityStatus}"></p>
+          </section>
+          <section class="card">
+            <h2>Operating system</h2>
+            <p
+              th:text="|${foundation.osDistribution} ${foundation.osVersion}|"
+            ></p>
+          </section>
+          <section class="card">
+            <h2>Database</h2>
+            <p
+              th:text="|${foundation.databaseProduct} ${foundation.databaseVersion} ${foundation.databaseEdition}|"
+            ></p>
+          </section>
+          <section class="card">
+            <h2>Repository</h2>
+            <p th:text="${foundation.relativeDirectory}"></p>
+            <strong th:text="${foundation.metadataQuality}"></strong>
+          </section>
+        </div>
+        <h2>Artifacts</h2>
+        <table>
+          <tr th:each="a:${foundation.artifacts}">
+            <td th:text="${a.artifactType}"></td>
+            <td th:text="${a.filename}"></td>
+            <td th:text="${a.sizeBytes}"></td>
+            <td>
+              <a
+                th:if="${a.artifactType != 'BOX'}"
+                th:href="@{/artifacts/{id}(id=${a.id})}"
+                >Download</a
+              >
+            </td>
+          </tr>
+        </table>
+        <h2>Manifest</h2>
+        <pre th:text="${foundation.manifestJson ?: 'Not available'}"></pre>
+        <h2>Validation</h2>
+        <pre th:text="${foundation.validationJson ?: 'Not available'}"></pre>
+      </main>
+    </div>
+  </body>
+</html>

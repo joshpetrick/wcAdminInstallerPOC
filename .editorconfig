@@ -20,6 +20,15 @@ indent_size = 2
 end_of_line = lf
 indent_size = 2
 
+[*.java]
+indent_size = 4
+
+[*.sql]
+indent_size = 4
+
+[*.{css,html,yml,yaml,xml}]
+indent_size = 2
+
 [*.md]
 end_of_line = lf
 trim_trailing_whitespace = false

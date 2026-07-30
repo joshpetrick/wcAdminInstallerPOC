@@ -1,0 +1,8 @@
+BasedOnStyle: Google
+Language: Java
+ColumnLimit: 100
+IndentWidth: 4
+ContinuationIndentWidth: 4
+InsertBraces: true
+SeparateDefinitionBlocks: Always
+SortIncludes: false
