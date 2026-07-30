@@ -1,1 +1,36 @@
-<!doctype html><html lang="en" xmlns:th="http://www.thymeleaf.org"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Sign in</title><link rel="stylesheet" href="/css/app.css"></head><body><main style="max-width:520px;margin:8vh auto"><div class="card"><h1>Windchill Foundation Manager</h1><p>Sign in to internal administration.</p><div class="alert" th:if="${param.error}">The username or password is invalid. Try again later if the account is temporarily locked.</div><form method="post" action="/login"><input type="hidden" name="_csrf" th:value="${_csrf.token}"><label>Username<input name="username" autocomplete="username" required autofocus></label><label>Password<input type="password" name="password" autocomplete="current-password" required></label><button class="btn primary">Sign in</button></form></div></main></body></html>
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Sign in</title>
+    <link rel="stylesheet" href="/css/app.css" />
+  </head>
+  <body>
+    <main style="max-width: 520px; margin: 8vh auto">
+      <div class="card">
+        <h1>Windchill Foundation Manager</h1>
+        <p>Sign in to internal administration.</p>
+        <div class="alert" th:if="${param.error}">
+          The username or password is invalid. Try again later if the account is
+          temporarily locked.
+        </div>
+        <form method="post" action="/login">
+          <input type="hidden" name="_csrf" th:value="${_csrf.token}" /><label
+            >Username<input
+              name="username"
+              autocomplete="username"
+              required
+              autofocus /></label
+          ><label
+            >Password<input
+              type="password"
+              name="password"
+              autocomplete="current-password"
+              required /></label
+          ><button class="btn primary">Sign in</button>
+        </form>
+      </div>
+    </main>
+  </body>
+</html>

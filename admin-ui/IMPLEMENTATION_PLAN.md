@@ -117,3 +117,24 @@ enforces Java 21+, IntelliJ `.jdks` discovery is present, and the convenience
 launcher passes `spring-boot:run`. `git diff --check` passed. Runtime batch and
 PowerShell validation remains unperformed because this environment has neither
 `cmd.exe` nor PowerShell.
+
+## Corrective follow-up — compilation and source formatting
+
+Replaced the nonexistent `HttpHeaders.X_CONTENT_TYPE_OPTIONS` reference with the
+standard `X-Content-Type-Options` response header name. Reformatted all Admin UI
+Java production and test sources, the Maven POM, Flyway SQL, Thymeleaf templates, and CSS to
+replace the original compressed one-line sources with consistent indentation,
+line wrapping, import grouping, and definition spacing. Added a checked-in
+ClangFormat configuration for repeatable Java formatting.
+
+Validation performed:
+
+* `git diff --check` passed.
+* Static search confirmed the invalid qualified `HttpHeaders.X_CONTENT_TYPE_OPTIONS` reference is absent.
+* XML parsing confirmed the formatted `pom.xml` remains well formed.
+* `clang-format --dry-run --Werror` passed for all production and test Java
+  sources.
+* `prettier --check` passed for every Thymeleaf template and the application
+  stylesheet.
+* `mvn -q -f admin-ui/pom.xml test` remains blocked before compilation because
+  Maven Central returns HTTP 403 in this environment; no test pass is claimed.

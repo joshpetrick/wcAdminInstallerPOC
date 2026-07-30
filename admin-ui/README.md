@@ -42,6 +42,20 @@ run independently of the source repository with `java -jar
 target\foundation-manager-0.1.0.jar`. Production still requires a Java 21
 runtime, as documented below.
 
+## Source formatting
+
+Java sources use four-space indentation and the checked-in `.clang-format`
+rules. From the repository root, format production and test Java sources with:
+
+```bash
+find admin-ui/src/main/java admin-ui/src/test/java -name '*.java' -print0 \
+  | xargs -0 clang-format -i
+```
+
+HTML, CSS, YAML, XML, and Markdown use two-space indentation as defined by the
+root `.editorconfig`. IntelliJ users should enable EditorConfig support and use
+**Code > Reformat Code** before committing.
+
 ## Production
 
 Use Java 21 and activate `prod`. Set `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, both repository-root variables, a non-default bootstrap password, environment name, and session timeout. Terminate TLS at a trusted reverse proxy, set `WCADMIN_SECURE_COOKIE=true`, run under a dedicated identity, and back up PostgreSQL before migrations.

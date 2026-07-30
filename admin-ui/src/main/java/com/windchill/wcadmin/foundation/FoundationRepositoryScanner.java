@@ -1,1 +1,1 @@
-package com.windchill.wcadmin.foundation; public interface FoundationRepositoryScanner {FoundationScanResult scan(); boolean isScanning();}
+package com.windchill.wcadmin.foundation;

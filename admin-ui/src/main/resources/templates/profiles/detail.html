@@ -1,2 +1,70 @@
-<!doctype html><html lang="en" xmlns:th="http://www.thymeleaf.org"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Profile details</title><link rel="stylesheet" href="/css/app.css"></head><body><header><div class="brand">Windchill Foundation Manager</div><span class="env">Internal administration</span></header><div class="shell"><nav aria-label="Primary"><a href="/">Dashboard</a><a href="/foundations">Foundations</a><a href="/profiles">Profiles</a><a href="/users">Users</a><a href="/audit">Audit</a><a href="/settings">Settings</a><a href="/account/password">Account</a><form method="post" action="/logout"><input type="hidden" name="_csrf" th:value="${_csrf.token}"><button class="btn">Sign out</button></form></nav><main>
-<h1>Profile details</h1><div class="actions"><a class="btn" th:href="@{/profiles/{id}/download(id=${profile.profileId})}">Download JSON</a><form method="post" th:action="@{/profiles/{id}/duplicate(id=${profile.profileId})}"><input type="hidden" name="_csrf" th:value="${_csrf.token}"><label>New profile ID<input name="newProfileId" required></label><button class="btn">Duplicate</button></form><form method="post" th:action="@{/profiles/{id}/archive(id=${profile.profileId})}"><input type="hidden" name="_csrf" th:value="${_csrf.token}"><button class="btn danger" onclick="return confirm('Archive this profile?')">Archive</button></form></div><p><strong>Validation:</strong> <span th:text="${profile.valid ? 'Validated' : profile.message}"></span></p><pre th:text="${profile.json.toPrettyString()}"></pre></main></div></body></html>
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Profile details</title>
+    <link rel="stylesheet" href="/css/app.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand">Windchill Foundation Manager</div>
+      <span class="env">Internal administration</span>
+    </header>
+    <div class="shell">
+      <nav aria-label="Primary">
+        <a href="/">Dashboard</a><a href="/foundations">Foundations</a
+        ><a href="/profiles">Profiles</a><a href="/users">Users</a
+        ><a href="/audit">Audit</a><a href="/settings">Settings</a
+        ><a href="/account/password">Account</a>
+        <form method="post" action="/logout">
+          <input type="hidden" name="_csrf" th:value="${_csrf.token}" /><button
+            class="btn"
+          >
+            Sign out
+          </button>
+        </form>
+      </nav>
+      <main>
+        <h1>Profile details</h1>
+        <div class="actions">
+          <a
+            class="btn"
+            th:href="@{/profiles/{id}/download(id=${profile.profileId})}"
+            >Download JSON</a
+          >
+          <form
+            method="post"
+            th:action="@{/profiles/{id}/duplicate(id=${profile.profileId})}"
+          >
+            <input type="hidden" name="_csrf" th:value="${_csrf.token}" /><label
+              >New profile ID<input name="newProfileId" required /></label
+            ><button class="btn">Duplicate</button>
+          </form>
+          <form
+            method="post"
+            th:action="@{/profiles/{id}/archive(id=${profile.profileId})}"
+          >
+            <input
+              type="hidden"
+              name="_csrf"
+              th:value="${_csrf.token}"
+            /><button
+              class="btn danger"
+              onclick="return confirm('Archive this profile?');"
+            >
+              Archive
+            </button>
+          </form>
+        </div>
+        <p>
+          <strong>Validation:</strong>
+          <span
+            th:text="${profile.valid ? 'Validated' : profile.message}"
+          ></span>
+        </p>
+        <pre th:text="${profile.json.toPrettyString()}"></pre>
+      </main>
+    </div>
+  </body>
+</html>
