@@ -169,3 +169,24 @@ Validation performed:
   by this environment's HTTP 403 response from Maven Central. The new MVC test
   was therefore added but not executed here; the supplied Windows log confirms
   that the application itself starts and Flyway V1 applies successfully.
+
+## Corrective follow-up — profile select rendering and complete test launcher
+
+Thymeleaf's Spring `th:field` processor requires each nested `<option>` to have
+an explicit `value` or `th:value`; visible option text is not used as an implicit
+value. Added explicit values to the AlmaLinux, Java, and SQL Server selects and a
+template contract test that rejects value-less options. Added
+`run-all-tests.cmd`, which runs Maven's standard `test` lifecycle so every
+`*Test` class is compiled and executed in one command, preserves the exit code,
+and points to Surefire reports. Documented both command-line and IntelliJ ways to
+run the complete suite.
+
+Validation performed:
+
+* A static template check confirmed all six profile `<option>` elements have
+  explicit values.
+* `clang-format --dry-run --Werror`, `prettier --check`, and
+  `git diff --check` passed.
+* `mvn -q -f admin-ui/pom.xml test` was invoked as the complete-suite command,
+  but this environment still receives HTTP 403 while resolving the Spring Boot
+  parent from Maven Central. No Maven test pass is claimed here.

@@ -37,6 +37,23 @@ and configure the service or shell proxy. Delete a partial
 
 The default `dev` profile uses file-backed H2. The initial development account is `wcadmin` / `wcadmin`; change it immediately. Override it with `WCADMIN_BOOTSTRAP_USERNAME` and `WCADMIN_BOOTSTRAP_PASSWORD`. Bootstrap is idempotent and never resets an existing account.
 
+## Run all tests
+
+You do not need to run test classes individually. From `admin-ui` on Windows,
+run:
+
+```powershell
+.\run-all-tests.cmd
+```
+
+The launcher runs Maven's `test` lifecycle, which compiles the application and
+automatically discovers every `*Test` class under `src/test/java`. The equivalent
+cross-platform command is `./mvnw test`. Results are written to
+`target/surefire-reports`.
+
+In IntelliJ, right-click the `admin-ui/src/test/java` directory and select
+**Run 'All Tests'** to create an IDE run configuration for the complete suite.
+
 Once built with `mvnw.cmd clean package`, the executable JAR can be copied and
 run independently of the source repository with `java -jar
 target\foundation-manager-0.1.0.jar`. Production still requires a Java 21

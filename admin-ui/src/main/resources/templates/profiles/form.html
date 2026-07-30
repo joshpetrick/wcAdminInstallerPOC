@@ -50,8 +50,8 @@
           <h2>Guest and VM</h2>
           <label
             >AlmaLinux major<select th:field="*{osMajor}">
-              <option>8</option>
-              <option>9</option>
+              <option value="8">8</option>
+              <option value="9">9</option>
             </select></label
           ><label
             >Minimum minor<input
@@ -63,13 +63,13 @@
           <h2>Java and database</h2>
           <label
             >Corretto major<select th:field="*{javaMajor}">
-              <option>11</option>
-              <option>21</option>
+              <option value="11">11</option>
+              <option value="21">21</option>
             </select></label
           ><label
             >SQL Server<select th:field="*{sqlMajor}">
-              <option>2019</option>
-              <option>2022</option>
+              <option value="2019">2019</option>
+              <option value="2022">2022</option>
             </select></label
           ><label
             >SQL maximum memory MB<input
