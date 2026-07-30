@@ -99,3 +99,21 @@ Validation performed for this follow-up:
 * Windows batch execution could not be performed because this Linux environment
   has no `cmd.exe`; the Windows launcher was reviewed statically.
 * `git diff --check` passed.
+
+## Corrective follow-up — zero-configuration Windows development launch
+
+The Windows launcher now discovers Java 21 or later from `JAVA_HOME`, `PATH`,
+IntelliJ's per-user `.jdks` directory, Eclipse Adoptium, Oracle/OpenJDK, Microsoft,
+and Amazon Corretto standard installation roots. `run-admin-ui.cmd` provides a
+single-purpose entry point, sets the application working directory, and starts
+the correct Spring Boot goal. The repository does not need to be imported as a
+Maven project and users do not need to define environment variables. A Java 21
+runtime is still intrinsically required to execute a Java application; when it
+is absent, the resolver provides IntelliJ and Adoptium installation guidance.
+
+Validation for this follow-up used static assertions to confirm the batch
+launcher no longer calls global Maven, invokes the Java resolver, the resolver
+enforces Java 21+, IntelliJ `.jdks` discovery is present, and the convenience
+launcher passes `spring-boot:run`. `git diff --check` passed. Runtime batch and
+PowerShell validation remains unperformed because this environment has neither
+`cmd.exe` nor PowerShell.

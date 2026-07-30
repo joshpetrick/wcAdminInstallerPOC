@@ -8,15 +8,11 @@ set "WRAPPER_DIR=%MAVEN_PROJECTBASEDIR%.mvn\wrapper"
 set "WRAPPER_JAR=%WRAPPER_DIR%\maven-wrapper.jar"
 set "WRAPPER_URL=https://repo.maven.apache.org/maven2/org/apache/maven/wrapper/maven-wrapper/3.3.2/maven-wrapper-3.3.2.jar"
 
-if defined JAVA_HOME (
-  set "JAVA_EXE=%JAVA_HOME%\bin\java.exe"
-) else (
-  set "JAVA_EXE=java.exe"
-)
-
-"%JAVA_EXE%" -version >nul 2>&1
-if errorlevel 1 (
-  echo ERROR: Java 21 was not found. Set JAVA_HOME or add java.exe to PATH. 1>&2
+set "JAVA_EXE="
+for /f "usebackq delims=" %%J in (`powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%MAVEN_PROJECTBASEDIR%scripts\Resolve-Java21.ps1"`) do set "JAVA_EXE=%%J"
+if not defined JAVA_EXE (
+  echo ERROR: Java 21 or later was not found in PATH, JAVA_HOME, IntelliJ .jdks, or standard install locations. 1>&2
+  echo Install a Java 21 JDK, then run run-admin-ui.cmd again. No environment variables are required. 1>&2
   exit /b 1
 )
 

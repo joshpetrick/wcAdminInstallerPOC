@@ -10,6 +10,12 @@ Flyway owns `app_user`, `role`, `user_role`, settings, scans, indexed foundation
 
 Follow `admin-ui/README.md` for startup and environment variables. Deploy behind TLS on an internal Windows or Linux server. Use a dedicated service identity, external secrets, log rotation, database backups, repository availability monitoring, read-only foundation permission, and controlled profile write permission. On Windows, configure the Java 21 executable, JAR/working directory, environment, log path, automatic restart, and domain service account in the service manager. Mapped drives frequently do not exist in service sessions; prefer UNC and test while running as the service account.
 
+For Windows development, `admin-ui/run-admin-ui.cmd` starts the standalone
+Spring Boot module. It discovers Java from IntelliJ-managed and standard JDK
+locations, so importing the whole repository as Maven or defining `JAVA_HOME`
+is not required. Java 21 remains a runtime prerequisite; the launcher explains
+how to install it if no suitable runtime exists.
+
 Scanner metadata order is manifest, validation report, saved profile, then labeled filename fallback. Malformed artifact metadata is isolated. A total repository failure retains the prior database inventory. Profile saves validate current generator constraints, preserve unknown object fields during modeled updates, use a temporary file and atomic move when supported, and reject stale edits.
 
 ## Troubleshooting

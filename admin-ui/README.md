@@ -4,23 +4,43 @@ A Java 21, Spring Boot, server-rendered administration application. It indexes s
 
 ## Local development
 
-Install Java 21 and set `JAVA_HOME` (or put `java.exe` on `PATH`). A separate
-Maven installation is **not** required: the Maven Wrapper downloads the pinned
-Maven distribution on first use.
+The Admin UI is its own Spring Boot application. IntelliJ does not need to
+configure the repository root as a Maven project, and neither Maven nor
+environment variables need to be installed/configured manually. From Windows,
+double-click `run-admin-ui.cmd` or run:
 
 ```powershell
 cd .\admin-ui
+.\run-admin-ui.cmd
+```
+
+The launcher discovers Java 21 or later from `JAVA_HOME`, `PATH`, IntelliJ's
+`%USERPROFILE%\.jdks` directory, and common Java installation directories. If
+Java is not installed, install a Java 21 JDK through IntelliJ's **File > Project
+Structure > SDKs** screen or from Eclipse Adoptium; setting `JAVA_HOME` is
+optional. Java is the application runtime and therefore cannot be omitted.
+
+For Maven-aware IDE features, opening `admin-ui/pom.xml` as a Maven project is
+optional. The command-line launcher downloads the pinned Maven distribution on
+first use. Its equivalent explicit command is:
+
+```powershell
 .\mvnw.cmd spring-boot:run
 ```
 
-The Maven goal contains a colon: use `spring-boot:run`, not
-`spring-boot.cmd`. On Linux or macOS, use `./mvnw spring-boot:run`.
+The Maven goal contains a colon: use `spring-boot:run`, not `spring-boot.cmd`.
+On Linux or macOS, use `./mvnw spring-boot:run`.
 
 If the first run cannot download Maven Wrapper, verify access to Maven Central
 and configure the service or shell proxy. Delete a partial
 `.mvn\wrapper\maven-wrapper.jar` before retrying.
 
 The default `dev` profile uses file-backed H2. The initial development account is `wcadmin` / `wcadmin`; change it immediately. Override it with `WCADMIN_BOOTSTRAP_USERNAME` and `WCADMIN_BOOTSTRAP_PASSWORD`. Bootstrap is idempotent and never resets an existing account.
+
+Once built with `mvnw.cmd clean package`, the executable JAR can be copied and
+run independently of the source repository with `java -jar
+target\foundation-manager-0.1.0.jar`. Production still requires a Java 21
+runtime, as documented below.
 
 ## Production
 
